@@ -23,4 +23,24 @@ public static class UygulamaBaslatici
             throw HataCevirici.Cevir(hata);
         }
     }
+
+    /// <summary>
+    /// Yerel yapay zeka modelini arka planda belleğe yükler ("ısıtma"); uygulama bunu beklemeden açılır.
+    /// Böylece hekimin ilk "notu düzenle" isteği de birkaç saniyede cevaplanır.
+    /// Ayar eksikse veya Ollama kapalıysa sessizce geçer; hata, yapay zeka gerçekten kullanılınca gösterilir.
+    /// </summary>
+    public static void YapayZekayiArkaPlandaIsit()
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await YapayZekaFabrikasi.Olustur().HazirlaAsync().ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // İsteğe bağlı hızlandırma; başarısız olması uygulamayı etkilememeli.
+            }
+        });
+    }
 }

@@ -26,6 +26,9 @@ static class Program
             return; // Veritabanı olmadan uygulama çalışamaz.
         }
 
+        // Yapay zeka modeli arka planda belleğe yüklenir; pencere bunu beklemeden açılır.
+        UygulamaBaslatici.YapayZekayiArkaPlandaIsit();
+
         Application.Run(new Form1());
     }
 
