@@ -38,7 +38,7 @@ internal static class IstemSablonlari
         }
 
         - tibbiKayit: Anamnez, Bulgular, Ön tanı, Tedavi, Plan başlıkları; her biri ayrı satırda, tıbbi dille.
-        - sahipMesaji: hayvan sahibine yazılmış, sade, sıcak, tıbbi terim içermeyen 4-6 cümle. "Sayın {{SahipYeri}}," ile başla ve "{{HekimYeri}}" ile bitir; bu yer tutucuları aynen bırak. Ne olduğunu, ilaçların nasıl verileceğini, nelere dikkat edileceğini ve ne zaman tekrar gelinmesi gerektiğini anlat.
+        - sahipMesaji: hayvan sahibine yazılmış, sade, sıcak, tıbbi terim içermeyen 4-6 cümle. Selamlama ("Sayın ...") ve imza YAZMA, onları program ekler; yalnızca mesajın gövdesini yaz. Hayvanın adını kullan. Ne yapıldığını, ilaçların nasıl verileceğini, nelere dikkat edileceğini ve ne zaman tekrar gelinmesi gerektiğini anlat. Hekim tanı yazmadıysa hastalık adı verme.
         - uyarilar: hekimin dikkat etmesi gerekenler (tekrarlayan şikayet, alerji–ilaç çakışması, eksik önemli bilgi). Yoksa boş liste [].
         """;
 
@@ -53,7 +53,8 @@ internal static class IstemSablonlari
         Satir(sb, "Şikayet", muayene.Sikayet);
         Satir(sb, "Vital bulgular", Vitaller(muayene));
         Satir(sb, "Hekim notu", muayene.HekimNotu);
-        Satir(sb, "Hekimin tanısı", muayene.Tani);
+        Satir(sb, "Hekimin tanısı", muayene.Tani
+            ?? "YAZILMADI. Ön tanı satırına aynen \"Belirtilmedi\" yaz; tahmin yürütme, sahip mesajında hastalık adı verme.");
         Satir(sb, "Hekimin tedavisi", muayene.Tedavi);
         Satir(sb, "Yapılan işlemler / verilen ilaçlar", Kalemler(muayene));
 
@@ -101,8 +102,13 @@ internal static class IstemSablonlari
             sb.AppendLine("- Kayıtlı aşı yok.");
         foreach (var asi in sonAsilar)
         {
-            var durum = asi.GecikmisMi(bugun) ? "GECİKMİŞ" : asi.YaklasiyorMu(30, bugun) ? "30 gün içinde yapılmalı" : "zamanı var";
-            sb.AppendLine($"- {asi.Asi?.Ad}: son {asi.UygulamaTarihi:dd.MM.yyyy}, sonraki {asi.SonrakiTarih:dd.MM.yyyy} ({durum})");
+            // Küçük modeller tarihleri karşılaştırırken hata yapabildiği için durumu hazır, açık bir cümleyle veriyoruz.
+            int kalanGun = asi.SonrakiTarih is null ? int.MaxValue : (asi.SonrakiTarih.Value.Date - bugun.Date).Days;
+            var durum = asi.SonrakiTarih is null ? "sonraki tarih belirlenmemiş"
+                : kalanGun < 0 ? $"DİKKAT: GECİKMİŞ, sonraki doz {-kalanGun} gün önce yapılmalıydı"
+                : kalanGun <= 30 ? $"DİKKAT: YAKLAŞIYOR, sonraki doza {kalanGun} gün kaldı"
+                : $"güncel, sonraki doza {kalanGun} gün var";
+            sb.AppendLine($"- {asi.Asi?.Ad}: son uygulama {asi.UygulamaTarihi:dd.MM.yyyy}, sonraki doz {asi.SonrakiTarih:dd.MM.yyyy} → {durum}");
         }
         return sb.ToString();
     }
@@ -128,7 +134,7 @@ internal static class IstemSablonlari
         {
             var hasta = r.Hayvan is null ? "?" : $"{r.Hayvan.Ad} ({r.Hayvan.Tur.GorunenAd()})";
             sb.AppendLine($"- {r.Tarih:HH:mm} {hasta}, {r.Tur.GorunenAd()}, neden: {r.Neden ?? "belirtilmedi"}, " +
-                          $"durum: {r.Durum.GorunenAd()}, hekim: {r.Veteriner?.GosterimAdi()}");
+                          $"durum: {DurumAciklamasi(r.Durum)}, hekim: {r.Veteriner?.GosterimAdi()}");
         }
 
         sb.AppendLine();
@@ -138,6 +144,17 @@ internal static class IstemSablonlari
         sb.AppendLine($"- Bekleyen ödeme: {pano.BekleyenOdemeSayisi} fatura, toplam {pano.BekleyenOdemeTutari.ToString("N2", Turkce)} TL");
         return sb.ToString();
     }
+
+    /// <summary>Randevu durumunu, modelin yanlış anlamayacağı açık bir cümleyle anlatır.</summary>
+    private static string DurumAciklamasi(RandevuDurumu durum) => durum switch
+    {
+        RandevuDurumu.Bekliyor => "henüz kliniğe gelmedi",
+        RandevuDurumu.Geldi => "kliniğe geldi, muayenesi henüz başlamadı",
+        RandevuDurumu.Muayenede => "şu an muayenede",
+        RandevuDurumu.Tamamlandi => "muayenesi tamamlandı",
+        RandevuDurumu.Iptal => "randevu iptal edildi",
+        _ => durum.GorunenAd(),
+    };
 
     // ---------- Ortak parçalar ----------
 

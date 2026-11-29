@@ -157,6 +157,30 @@ public class YapayZekaTestleri
     }
 
     [Fact]
+    public async Task Modelin_kendi_selamlama_ve_imzasi_programinkiyle_degistirilir()
+    {
+        var (bugun, gecmis) = Senaryolar.Duman();
+        const string cevap = """
+            {"tibbiKayit":"Anamnez: ...","sahipMesaji":"Sayın Duman sahibim, Duman bir hafta dinlenmeli.\nSaygılarımla,\nDr. Ahmet Kaya","uyarilar":[]}
+            """;
+
+        var taslak = await new SahteYapayZeka(cevap).NotuDuzenleAsync(bugun, gecmis);
+
+        Assert.Equal("Sayın Can Yıldız,\n\nDuman bir hafta dinlenmeli.\n\nSağlıklı günler dileriz,\nDr. Ahmet Kaya", taslak.SahipMesaji);
+    }
+
+    [Fact]
+    public async Task Hekim_tani_yazmadiysa_istemde_belirtilmedi_yazilmasi_istenir()
+    {
+        var (bugun, gecmis) = Senaryolar.Duman();
+        var yz = new SahteYapayZeka(Senaryolar.GecerliCevap);
+
+        await yz.NotuDuzenleAsync(bugun, gecmis);
+
+        Assert.Contains("Hekimin tanısı: YAZILMADI", yz.SonKullaniciMesaji);
+    }
+
+    [Fact]
     public async Task Duz_metin_ozetlerden_bicimlendirme_isaretleri_temizlenir()
     {
         var (bugun, _) = Senaryolar.Duman();

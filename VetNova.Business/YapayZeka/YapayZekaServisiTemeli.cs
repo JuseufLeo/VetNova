@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using VetNova.Entities;
 
 namespace VetNova.Business;
@@ -39,7 +40,7 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
         return new MuayeneTaslagi
         {
             TibbiKayit = tibbiKayit,
-            SahipMesaji = YerTutuculariDoldur(sahipMesaji, muayene),
+            SahipMesaji = SahipMesajiniTamamla(sahipMesaji, muayene),
             Uyarilar = kuralUyarilari
                 .Concat(yzUyarilari
                     .Where(u => !KuralUyarisiniTekrarliyor(u, kuralUyarilari))
@@ -109,9 +110,30 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
             || (metin.Contains("alerji") && kuralUyarilari.Any(k => k.Tur == UyariTuru.AlerjiCakismasi));
     }
 
-    /// <summary>Sahip ve hekim adını, cevap geldikten sonra bilgisayarda ekler (adlar dışarı gönderilmez).</summary>
-    private static string YerTutuculariDoldur(string metin, Muayene muayene)
-        => metin
-            .Replace(IstemSablonlari.SahipYeri, muayene.Hayvan.Sahip?.AdSoyad ?? "Değerli hayvan sahibi")
-            .Replace(IstemSablonlari.HekimYeri, muayene.Veteriner?.GosterimAdi() ?? "VetNova Veteriner Kliniği");
+    // Modelin kendi eklediği selamlama ("Sayın Duman sahibim," gibi) ve kapanış/imza satırları.
+    private static readonly Regex SelamlamaIfadesi =
+        new(@"^\s*(Sayın|Değerli|Sevgili|Merhaba|Kıymetli)\b[^,\n]{0,60}[,!]\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex KapanisSatiri =
+        new(@"^\s*(Saygı|Sevgi|Sağlıklı günler|Geçmiş olsun|Dr\.|VetNova).*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// Sahip mesajının selamlamasını ve imzasını bilgisayarda ekler. Böylece sahibin adı yapay zekaya hiç gönderilmez
+    /// ve her model aynı düzgün biçimde başlayıp biter (küçük modeller yer tutucuları her zaman doğru kullanamıyor).
+    /// </summary>
+    private static string SahipMesajiniTamamla(string govde, Muayene muayene)
+    {
+        var metin = govde
+            .Replace(IstemSablonlari.SahipYeri, string.Empty)
+            .Replace(IstemSablonlari.HekimYeri, string.Empty);
+        metin = SelamlamaIfadesi.Replace(metin.Trim(), string.Empty, 1);
+
+        var satirlar = metin.Split('\n').Select(s => s.TrimEnd('\r')).ToList();
+        while (satirlar.Count > 0 && (string.IsNullOrWhiteSpace(satirlar[^1]) || KapanisSatiri.IsMatch(satirlar[^1])))
+            satirlar.RemoveAt(satirlar.Count - 1);
+        metin = string.Join("\n", satirlar).Trim();
+
+        var selamlama = muayene.Hayvan.Sahip?.AdSoyad is { Length: > 0 } ad ? $"Sayın {ad}," : "Değerli hayvan sahibimiz,";
+        var imza = muayene.Veteriner?.GosterimAdi() ?? "VetNova Veteriner Kliniği";
+        return $"{selamlama}\n\n{metin}\n\nSağlıklı günler dileriz,\n{imza}";
+    }
 }
