@@ -424,3 +424,13 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# ===== VetNova: gizli bilgiler ve yerel dosyalar =====
+# API anahtarı ve bağlantı dizesi içeren yerel ayarlar
+appsettings.Local.json
+secrets.json
+# Kişisel Claude Code ayarları
+.claude/settings.local.json
+# LocalDB veritabanı dosyaları (zaten yukarıda var, açıkça burada da belirtildi)
+*.mdf
+*.ldf
