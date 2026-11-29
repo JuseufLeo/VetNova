@@ -13,4 +13,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- Yerel ayar dosyası varsa programın çalıştığı klasöre kopyalanır. Dosya GitHub'a yüklenmez (.gitignore). -->
+  <ItemGroup>
+    <None Include="appsettings.Local.json" Condition="Exists('appsettings.Local.json')" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
