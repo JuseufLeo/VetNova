@@ -1,0 +1,97 @@
+using System.Text.Json;
+
+namespace VetNova.Business;
+
+/// <summary>
+/// Yapay zekanın cevabını okur. Modeller her zaman tam istenen biçimde yazmaz
+/// (```json bloğu, başlıkları ayrı alanlar olarak vermek gibi); bu sınıf bu farkları tolere eder.
+/// </summary>
+internal static class CevapCozucu
+{
+    /// <summary>Baştaki/sondaki boşlukları ve ``` kod bloğu işaretlerini temizler.</summary>
+    public static string TemizMetin(string cevap)
+    {
+        var metin = cevap.Trim();
+        if (metin.StartsWith("```"))
+        {
+            int satirSonu = metin.IndexOf('\n');
+            metin = satirSonu < 0 ? string.Empty : metin[(satirSonu + 1)..];
+            if (metin.TrimEnd().EndsWith("```"))
+                metin = metin.TrimEnd()[..^3];
+        }
+        return metin.Trim();
+    }
+
+    public static (string TibbiKayit, string SahipMesaji, List<string> Uyarilar) NotCevabi(string cevap, string saglayici)
+    {
+        var metin = TemizMetin(cevap);
+        int bas = metin.IndexOf('{');
+        int son = metin.LastIndexOf('}');
+        if (bas < 0 || son <= bas)
+            throw Okunamadi(saglayici);
+
+        try
+        {
+            using var belge = JsonDocument.Parse(metin[bas..(son + 1)]);
+            var kok = belge.RootElement;
+
+            var kayit = Alan(kok, "tibbiKayit", "tibbi_kayit", "tıbbiKayıt", "tibbiKayıt") is { } k ? MetneCevir(k) : string.Empty;
+            var mesaj = Alan(kok, "sahipMesaji", "sahip_mesaji", "sahipMesajı") is { } m ? MetneCevir(m) : string.Empty;
+            var uyarilar = Alan(kok, "uyarilar", "uyarılar") is { } u ? Liste(u) : new List<string>();
+
+            if (string.IsNullOrWhiteSpace(kayit))
+                throw Okunamadi(saglayici);
+
+            return (kayit.Trim(), mesaj.Trim(), uyarilar);
+        }
+        catch (JsonException hata)
+        {
+            throw Okunamadi(saglayici, hata);
+        }
+    }
+
+    /// <summary>Alanı büyük/küçük harf farkı gözetmeden ve birkaç olası yazımla arar.</summary>
+    private static JsonElement? Alan(JsonElement nesne, params string[] adlar)
+    {
+        if (nesne.ValueKind != JsonValueKind.Object)
+            return null;
+        foreach (var ozellik in nesne.EnumerateObject())
+        {
+            if (adlar.Any(ad => string.Equals(ad, ozellik.Name, StringComparison.OrdinalIgnoreCase)))
+                return ozellik.Value;
+        }
+        return null;
+    }
+
+    /// <summary>Metin, nesne ya da liste gelse de okunabilir düz metne çevirir.</summary>
+    private static string MetneCevir(JsonElement deger) => deger.ValueKind switch
+    {
+        JsonValueKind.String => deger.GetString() ?? string.Empty,
+        JsonValueKind.Object => string.Join("\n", deger.EnumerateObject().Select(o => $"{BasligiDuzelt(o.Name)}: {MetneCevir(o.Value)}")),
+        JsonValueKind.Array => string.Join("\n", deger.EnumerateArray().Select(MetneCevir)),
+        JsonValueKind.Null or JsonValueKind.Undefined => string.Empty,
+        _ => deger.ToString(),
+    };
+
+    private static List<string> Liste(JsonElement deger)
+    {
+        var ogeler = deger.ValueKind == JsonValueKind.Array
+            ? deger.EnumerateArray().Select(MetneCevir)
+            : MetneCevir(deger).Split('\n');
+        return ogeler.Select(o => o.Trim().TrimStart('-', '•', ' ')).Where(o => o.Length > 0).ToList();
+    }
+
+    /// <summary>"onTani" / "on_tani" gibi alan adlarını "Ön tanı" gibi okunur başlığa çevirir.</summary>
+    private static string BasligiDuzelt(string ad) => ad.ToLowerInvariant().Replace("_", "") switch
+    {
+        "anamnez" => "Anamnez",
+        "bulgular" => "Bulgular",
+        "ontani" or "öntanı" or "ontanı" => "Ön tanı",
+        "tedavi" => "Tedavi",
+        "plan" => "Plan",
+        _ => ad,
+    };
+
+    private static IslemHatasiException Okunamadi(string saglayici, Exception? ic = null)
+        => new($"{saglayici} cevabı beklenen biçimde değil. Lütfen tekrar deneyin.", ic);
+}
