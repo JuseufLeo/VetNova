@@ -1,0 +1,219 @@
+using VetNova.Entities;
+
+namespace VetNova.Data.OrnekVeri;
+
+/// <summary>
+/// Veritabanı boşsa gerçekçi örnek veri ekler (demo ve test için).
+/// Tarihlerin çoğu "bugüne göre" hesaplanır; böylece demo hangi gün yapılırsa yapılsın
+/// "Bugünün akışı" ve "Aşısı yaklaşan" ekranları dolu görünür.
+/// Kişi bilgileri hayalidir (telefonlar 0555 000..., e-postalar example.com).
+/// </summary>
+public static class OrnekVeriYukleyici
+{
+    /// <summary>Veri eklendiyse true, veritabanı zaten doluysa false döner.</summary>
+    public static bool Yukle(VetNovaDbContext db)
+    {
+        if (db.Sahipler.Any())
+            return false;
+
+        var bugun = DateTime.Today;
+
+        // ---------- Veterinerler ----------
+        var drAhmet = new Veteriner { AdSoyad = "Ahmet Kaya", Telefon = "0555 000 10 01", Eposta = "ahmet.kaya@vetnova.example.com", Uzmanlik = "Kedi ve köpek, ortopedi" };
+        var drElif = new Veteriner { AdSoyad = "Elif Demir", Telefon = "0555 000 10 02", Eposta = "elif.demir@vetnova.example.com", Uzmanlik = "Egzotik hayvanlar (kuş, kemirgen, sürüngen)" };
+
+        // ---------- Sahipler ----------
+        var can = new Sahip { AdSoyad = "Can Yıldız", Telefon = "0555 000 20 01", Eposta = "can.yildiz@example.com", Adres = "Lale Sok. No: 5" };
+        var zeynep = new Sahip { AdSoyad = "Zeynep Arslan", Telefon = "0555 000 20 02", Eposta = "zeynep.arslan@example.com", Adres = "Menekşe Cad. No: 12/3" };
+        var mehmet = new Sahip { AdSoyad = "Mehmet Öztürk", Telefon = "0555 000 20 03", Adres = "Papatya Sok. No: 8" };
+        var ayse = new Sahip { AdSoyad = "Ayşe Kılıç", Telefon = "0555 000 20 04", Eposta = "ayse.kilic@example.com" };
+        var burak = new Sahip { AdSoyad = "Burak Şahin", Telefon = "0555 000 20 05", Eposta = "burak.sahin@example.com", Adres = "Gül Sok. No: 21" };
+
+        // ---------- Hayvanlar (farklı türler) ----------
+        var duman = new Hayvan { Sahip = can, Ad = "Duman", Tur = HayvanTuru.Kopek, Irk = "Golden Retriever", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2021, 3, 14), Kilo = 32.4m, MikrocipNo = "900123456789001", Kisir = true };
+        var mia = new Hayvan { Sahip = zeynep, Ad = "Mia", Tur = HayvanTuru.Kedi, Irk = "British Shorthair", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2020, 8, 2), Kilo = 4.2m, MikrocipNo = "900123456789002", Kisir = true, Alerjiler = "Penisilin" };
+        var limon = new Hayvan { Sahip = zeynep, Ad = "Limon", Tur = HayvanTuru.Kus, Irk = "Muhabbet kuşu", Cinsiyet = Cinsiyet.Bilinmiyor, DogumTarihi = new DateTime(2024, 4, 10), Kilo = 0.035m };
+        var pamuk = new Hayvan { Sahip = mehmet, Ad = "Pamuk", Tur = HayvanTuru.Tavsan, Irk = "Hollanda Lop", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2025, 1, 20), Kilo = 1.8m };
+        var findik = new Hayvan { Sahip = mehmet, Ad = "Fındık", Tur = HayvanTuru.Kemirgen, Irk = "Suriye hamsteri", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2025, 6, 1), Kilo = 0.12m };
+        var tosbi = new Hayvan { Sahip = ayse, Ad = "Tosbi", Tur = HayvanTuru.Surungen, Irk = "Kırmızı yanaklı su kaplumbağası", Cinsiyet = Cinsiyet.Bilinmiyor, Kilo = 0.65m };
+        var karamel = new Hayvan { Sahip = burak, Ad = "Karamel", Tur = HayvanTuru.Kedi, Irk = "Tekir", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2023, 5, 5), Kilo = 5.1m };
+        var boncuk = new Hayvan { Sahip = burak, Ad = "Boncuk", Tur = HayvanTuru.Kopek, Irk = "Pomeranian", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2022, 9, 9), Kilo = 3.0m, MikrocipNo = "900123456789008", Kisir = true };
+
+        // ---------- Fiyat listesi (İşlem: sabit ücret, İlaç: adet başı) ----------
+        var genelMuayene = new Islem { Ad = "Genel muayene", BirimFiyat = 750 };
+        var kontrol = new Islem { Ad = "Kontrol muayenesi", BirimFiyat = 400 };
+        var asiUygulama = new Islem { Ad = "Aşı uygulama", BirimFiyat = 300 };
+        var rontgen = new Islem { Ad = "Röntgen", BirimFiyat = 1200 };
+        var kanTahlili = new Islem { Ad = "Kan tahlili", BirimFiyat = 950 };
+        var gagaKesimi = new Islem { Ad = "Tırnak / gaga kesimi", BirimFiyat = 250 };
+        var pansuman = new Islem { Ad = "Pansuman", BirimFiyat = 350 };
+        var kisirlastirma = new Islem { Ad = "Kısırlaştırma operasyonu", BirimFiyat = 6000 };
+
+        var karprofen = new Ilac { Ad = "Karprofen 50 mg tablet", BirimFiyat = 45 };
+        var meloksikam = new Ilac { Ad = "Meloksikam süspansiyon", BirimFiyat = 220 };
+        // Penisilin grubu antibiyotik: Mia'nın penisilin alerjisiyle çakışma uyarısını göstermek için.
+        var amoksisilin = new Ilac { Ad = "Amoksisilin-klavulanat 250 mg tablet", BirimFiyat = 30 };
+        var probiyotik = new Ilac { Ad = "Probiyotik macun", BirimFiyat = 180 };
+        var aVitamini = new Ilac { Ad = "A vitamini enjeksiyonu", BirimFiyat = 200 };
+        var icParazitTablet = new Ilac { Ad = "İç parazit tableti", BirimFiyat = 180 };
+
+        // ---------- Aşı tanımları ----------
+        var kuduz = new Asi { Ad = "Kuduz", TekrarGun = 365 };
+        var karmaKopek = new Asi { Ad = "Karma aşı (köpek)", TekrarGun = 365 };
+        var karmaKedi = new Asi { Ad = "Karma aşı (kedi)", TekrarGun = 365 };
+        var losemi = new Asi { Ad = "Lösemi (FeLV)", TekrarGun = 365 };
+        var bronsin = new Asi { Ad = "Bronşin (KC)", TekrarGun = 180 };
+        var icParazit = new Asi { Ad = "İç parazit", TekrarGun = 90 };
+        var rhd = new Asi { Ad = "RHD (tavşan)", TekrarGun = 365 };
+
+        // ---------- Geçmiş randevular ve muayeneler ----------
+
+        // DEMO SENARYOSU: Duman 12.05.2026'da aynı bacakta topallamayla gelmiş, 1 haftada düzelmiş.
+        var dumanEskiRandevu = new Randevu { Hayvan = duman, Veteriner = drAhmet, Tarih = new DateTime(2026, 5, 12, 9, 30, 0), Tur = RandevuTuru.Muayene, Neden = "Sol arka bacakta topallama", Durum = RandevuDurumu.Tamamlandi };
+        var dumanEskiMuayene = new Muayene
+        {
+            Hayvan = duman, Veteriner = drAhmet, Randevu = dumanEskiRandevu, Tarih = new DateTime(2026, 5, 12, 9, 40, 0),
+            Sikayet = "Sol arka bacakta topallama",
+            Kilo = 31.8m, Ates = 38.6m, Nabiz = 92, Solunum = 24,
+            HekimNotu = "sol arka topallık 2 gündür, parkta koşarken başlamış. palpasyonda diz çevresi hassas, ateş yok. rtg: kırık yok. karprofen 2x1 5g, 1 hf istirahat",
+            Tani = "Sol arka bacakta yumuşak doku zorlanması",
+            Tedavi = "Karprofen 50 mg 2x1, 5 gün; 1 hafta istirahat, tasmalı kısa yürüyüşler",
+            Sonuc = "1 hafta içinde tamamen düzeldi.",
+            Kalemler = { Kalem(genelMuayene), Kalem(rontgen), Kalem(karprofen, 10, "2x1, 5 gün") },
+        };
+        dumanEskiMuayene.Fatura = FaturaKes(dumanEskiMuayene, odemeOrani: 1m);
+
+        var miaRandevu = new Randevu { Hayvan = mia, Veteriner = drAhmet, Tarih = bugun.AddDays(-40).AddHours(14), Tur = RandevuTuru.Muayene, Neden = "İştahsızlık ve kusma", Durum = RandevuDurumu.Tamamlandi };
+        var miaMuayene = new Muayene
+        {
+            Hayvan = mia, Veteriner = drAhmet, Randevu = miaRandevu, Tarih = bugun.AddDays(-40).AddHours(14).AddMinutes(10),
+            Sikayet = "2 gündür iştahsızlık, 3 kez kusma",
+            Kilo = 4.0m, Ates = 39.1m, Nabiz = 180, Solunum = 30,
+            HekimNotu = "2 gün iştahsız, kusma x3, karın palpasyonu hafif hassas, kan tahlili alındı, penisilin alerjisi var dikkat! probiyotik + diyet mama",
+            Tani = "Akut gastrit",
+            Tedavi = "Probiyotik macun 1x1, 7 gün; hassas mide diyet maması",
+            Sonuc = "Kontrole çağrıldı.",
+            Kalemler = { Kalem(genelMuayene), Kalem(kanTahlili), Kalem(probiyotik, 1, "1x1, 7 gün") },
+        };
+        miaMuayene.Fatura = FaturaKes(miaMuayene, odemeOrani: 0.5m); // Kısmen ödendi: "Bekleyen ödeme" kartı için.
+
+        var pamukRandevu = new Randevu { Hayvan = pamuk, Veteriner = drElif, Tarih = bugun.AddDays(-60).AddHours(11), Tur = RandevuTuru.Asi, Neden = "RHD aşısı ve genel kontrol", Durum = RandevuDurumu.Tamamlandi };
+        var pamukMuayene = new Muayene
+        {
+            Hayvan = pamuk, Veteriner = drElif, Randevu = pamukRandevu, Tarih = bugun.AddDays(-60).AddHours(11).AddMinutes(5),
+            Sikayet = "Aşı ve rutin kontrol",
+            Kilo = 1.7m, Ates = 39.0m,
+            HekimNotu = "genel durum iyi, dişler normal, RHD yapıldı",
+            Tani = "Sağlıklı", Tedavi = "RHD aşısı uygulandı", Sonuc = "Bir yıl sonra tekrar.",
+            Kalemler = { Kalem(kontrol), Kalem(asiUygulama) },
+        };
+        pamukMuayene.Fatura = FaturaKes(pamukMuayene, odemeOrani: 1m);
+
+        // Randevusuz (acil) muayeneler: RandevuId boş.
+        var limonMuayene = new Muayene
+        {
+            Hayvan = limon, Veteriner = drElif, Tarih = bugun.AddDays(-20).AddHours(16),
+            Sikayet = "Gaga uzamış, yem yemekte zorlanıyor",
+            Kilo = 0.034m,
+            HekimNotu = "üst gaga uzamış, törpülendi, kafes için mineral taşı önerildi",
+            Tani = "Gaga uzaması", Tedavi = "Gaga törpüleme", Sonuc = "Rahat yemeye başladı.",
+            Kalemler = { Kalem(genelMuayene), Kalem(gagaKesimi) },
+        };
+        limonMuayene.Fatura = FaturaKes(limonMuayene, odemeOrani: 0m); // Ödenmedi.
+
+        var tosbiMuayene = new Muayene
+        {
+            Hayvan = tosbi, Veteriner = drElif, Tarih = bugun.AddDays(-10).AddHours(15),
+            Sikayet = "Gözlerde şişlik, 1 haftadır yem yemiyor",
+            Kilo = 0.63m, // Sürüngen: ateş ölçülmedi, alan boş bırakıldı.
+            HekimNotu = "iki gözde ödem, iştahsız, beslenme sadece kuru yem, UVB lamba yok. A vit enj yapıldı, lamba önerildi",
+            Tani = "A vitamini eksikliği şüphesi",
+            Tedavi = "A vitamini enjeksiyonu; UVB lamba ve çeşitli beslenme önerildi",
+            Kalemler = { Kalem(genelMuayene), Kalem(aVitamini) },
+        };
+        tosbiMuayene.Fatura = FaturaKes(tosbiMuayene, odemeOrani: 0m);
+
+        // ---------- Bugünün akışı ----------
+        var boncukRandevu = new Randevu { Hayvan = boncuk, Veteriner = drAhmet, Tarih = bugun.AddHours(9), Tur = RandevuTuru.Muayene, Neden = "Kulak kaşıntısı kontrolü", Durum = RandevuDurumu.Tamamlandi };
+        var boncukMuayene = new Muayene
+        {
+            Hayvan = boncuk, Veteriner = drAhmet, Randevu = boncukRandevu, Tarih = bugun.AddHours(9).AddMinutes(5),
+            Sikayet = "Kulak kaşıntısı kontrolü",
+            Kilo = 3.0m, Ates = 38.7m, Nabiz = 110, Solunum = 26,
+            HekimNotu = "kulaklar temiz, kızarıklık geçmiş",
+            Tani = "Otitis externa — iyileşmiş", Sonuc = "Tedavi tamamlandı.",
+            Kalemler = { Kalem(kontrol) },
+        };
+        boncukMuayene.Fatura = FaturaKes(boncukMuayene, odemeOrani: 1m);
+
+        var randevular = new List<Randevu>
+        {
+            // DEMO: Duman bugün yine sol arka bacakta topallamayla geldi (sıradaki hasta).
+            new() { Hayvan = duman, Veteriner = drAhmet, Tarih = bugun.AddHours(10).AddMinutes(30), Tur = RandevuTuru.Muayene, Neden = "Sol arka bacakta topallama", Durum = RandevuDurumu.Geldi },
+            new() { Hayvan = mia, Veteriner = drAhmet, Tarih = bugun.AddHours(11).AddMinutes(30), Tur = RandevuTuru.Muayene, Neden = "Gastrit kontrolü" },
+            new() { Hayvan = findik, Veteriner = drElif, Tarih = bugun.AddHours(14), Tur = RandevuTuru.Muayene, Neden = "Tüy dökülmesi" },
+            new() { Hayvan = karamel, Veteriner = drAhmet, Tarih = bugun.AddHours(15).AddMinutes(30), SureDakika = 90, Tur = RandevuTuru.Operasyon, Neden = "Kısırlaştırma" },
+
+            // Önümüzdeki günler (takvim ekranı için)
+            new() { Hayvan = tosbi, Veteriner = drElif, Tarih = bugun.AddDays(1).AddHours(10), Tur = RandevuTuru.Muayene, Neden = "Göz şişliği kontrolü" },
+            new() { Hayvan = duman, Veteriner = drAhmet, Tarih = bugun.AddDays(2).AddHours(11), SureDakika = 15, Tur = RandevuTuru.Asi, Neden = "Kuduz aşısı" },
+            new() { Hayvan = limon, Veteriner = drElif, Tarih = bugun.AddDays(3).AddHours(14).AddMinutes(30), Tur = RandevuTuru.Muayene, Neden = "Gaga kontrolü" },
+            new() { Hayvan = boncuk, Veteriner = drAhmet, Tarih = bugun.AddDays(4).AddHours(9).AddMinutes(30), SureDakika = 15, Tur = RandevuTuru.Asi, Neden = "Kuduz aşısı" },
+
+            // Dün iptal edilmiş bir randevu
+            new() { Hayvan = findik, Veteriner = drElif, Tarih = bugun.AddDays(-1).AddHours(13), Tur = RandevuTuru.Muayene, Neden = "Tırnak kesimi", Durum = RandevuDurumu.Iptal },
+        };
+
+        // ---------- Aşı kayıtları (bazıları yaklaşan, biri gecikmiş) ----------
+        var asiKayitlari = new List<AsiKaydi>
+        {
+            AsiKaydiOlustur(duman, kuduz, drAhmet, bugun.AddDays(-350)),       // 15 gün sonra: yaklaşıyor
+            AsiKaydiOlustur(duman, karmaKopek, drAhmet, bugun.AddDays(-200)),
+            AsiKaydiOlustur(mia, karmaKedi, drAhmet, bugun.AddDays(-370)),     // 5 gün geçti: gecikmiş
+            AsiKaydiOlustur(mia, icParazit, drAhmet, bugun.AddDays(-80)),      // 10 gün sonra: yaklaşıyor
+            AsiKaydiOlustur(karamel, kuduz, drAhmet, bugun.AddDays(-30)),
+            AsiKaydiOlustur(boncuk, kuduz, drAhmet, bugun.AddDays(-340)),      // 25 gün sonra: yaklaşıyor
+            AsiKaydiOlustur(boncuk, bronsin, drAhmet, bugun.AddDays(-100)),
+            AsiKaydiOlustur(pamuk, rhd, drElif, pamukMuayene.Tarih),
+        };
+
+        // ---------- Kaydet ----------
+        db.Veterinerler.AddRange(drAhmet, drElif);
+        db.Sahipler.AddRange(can, zeynep, mehmet, ayse, burak);
+        db.Hayvanlar.AddRange(duman, mia, limon, pamuk, findik, tosbi, karamel, boncuk);
+        db.Hizmetler.AddRange(genelMuayene, kontrol, asiUygulama, rontgen, kanTahlili, gagaKesimi, pansuman, kisirlastirma,
+                              karprofen, meloksikam, amoksisilin, probiyotik, aVitamini, icParazitTablet);
+        db.Asilar.AddRange(kuduz, karmaKopek, karmaKedi, losemi, bronsin, icParazit, rhd);
+        db.Muayeneler.AddRange(dumanEskiMuayene, miaMuayene, pamukMuayene, limonMuayene, tosbiMuayene, boncukMuayene);
+        db.Randevular.AddRange(randevular);
+        db.AsiKayitlari.AddRange(asiKayitlari);
+
+        db.SaveChanges();
+        return true;
+    }
+
+    /// <summary>Kalemin fiyatını hizmetin kendi kuralıyla (İlaç: adetle çarpar, İşlem: sabit) hesaplar.</summary>
+    private static MuayeneKalemi Kalem(Hizmet hizmet, int adet = 1, string? doz = null)
+    {
+        var kalem = new MuayeneKalemi { Hizmet = hizmet, Adet = adet, Doz = doz };
+        kalem.FiyatiHesapla();
+        return kalem;
+    }
+
+    /// <summary>Muayene için fatura keser; odemeOrani 1 = tamamı, 0,5 = yarısı, 0 = hiç ödenmedi.</summary>
+    private static Fatura FaturaKes(Muayene muayene, decimal odemeOrani)
+    {
+        var fatura = new Fatura { Muayene = muayene, Tarih = muayene.Tarih, Toplam = muayene.ToplamTutar() };
+        var odeme = Math.Round(fatura.Toplam * odemeOrani, 2);
+        if (odeme > 0)
+            fatura.OdemeAl(odeme);
+        return fatura;
+    }
+
+    private static AsiKaydi AsiKaydiOlustur(Hayvan hayvan, Asi asi, Veteriner veteriner, DateTime uygulamaTarihi)
+    {
+        var kayit = new AsiKaydi { Hayvan = hayvan, Asi = asi, Veteriner = veteriner, UygulamaTarihi = uygulamaTarihi };
+        kayit.SonrakiTarihiHesapla();
+        return kayit;
+    }
+}
