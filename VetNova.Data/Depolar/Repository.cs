@@ -26,10 +26,20 @@ public class Repository<T> : IRepository<T> where T : BaseEntity
         Context.SaveChanges();
     }
 
-    public void Guncelle(T varlik)
+    public bool Guncelle(T varlik)
     {
-        Tablo.Update(varlik);
+        // Veritabanındaki kaydı bulur ve sadece onun alanlarını yeni değerlerle değiştirir.
+        // İlişkili nesnelere (ör. hayvanın Sahip'i) dokunulmaz; böylece yanlışlıkla başka kayıtlar güncellenmez.
+        var mevcut = Tablo.Find(varlik.Id);
+        if (mevcut is null)
+            return false;
+
+        var olusturmaTarihi = mevcut.OlusturmaTarihi;
+        Context.Entry(mevcut).CurrentValues.SetValues(varlik);
+        mevcut.OlusturmaTarihi = olusturmaTarihi; // Oluşturma tarihi güncellemede değişmez.
+
         Context.SaveChanges();
+        return true;
     }
 
     public bool Sil(int id)

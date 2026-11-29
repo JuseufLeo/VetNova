@@ -12,8 +12,11 @@ public interface IRepository<T> where T : BaseEntity
     /// <summary>Yeni kayıt ekler; kayıttan sonra nesnenin Id'si dolar.</summary>
     void Ekle(T varlik);
 
-    /// <summary>Var olan kaydı günceller.</summary>
-    void Guncelle(T varlik);
+    /// <summary>
+    /// Var olan kaydın alanlarını verilen nesnedeki değerlerle günceller.
+    /// İlişkili nesneler güncellenmez. Kayıt bulunamazsa false döner.
+    /// </summary>
+    bool Guncelle(T varlik);
 
     /// <summary>Kaydı siler. Kayıt bulunamazsa false döner.</summary>
     bool Sil(int id);
