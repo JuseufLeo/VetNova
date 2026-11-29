@@ -79,6 +79,9 @@ public class Muayene : BaseEntity
     /// <summary>Muayenede yapılan işlemler ve verilen ilaçlar.</summary>
     public List<MuayeneKalemi> Kalemler { get; set; } = new();
 
+    /// <summary>Muayenenin faturası (henüz kesilmediyse boş).</summary>
+    public Fatura? Fatura { get; set; }
+
     /// <summary>Tüm kalemlerin toplam ücreti.</summary>
     public decimal ToplamTutar() => Kalemler.Sum(k => k.Fiyat);
 }

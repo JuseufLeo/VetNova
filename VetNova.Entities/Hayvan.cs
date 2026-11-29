@@ -65,6 +65,8 @@ public class Hayvan : BaseEntity
 
     public List<Muayene> Muayeneler { get; set; } = new();
 
+    public List<AsiKaydi> AsiKayitlari { get; set; } = new();
+
     /// <summary>Tam yıl olarak yaş. Doğum tarihi bilinmiyorsa null döner.</summary>
     public int? Yas(DateTime? bugun = null)
     {

@@ -15,6 +15,8 @@ public class Veteriner : Kisi
 
     public List<Muayene> Muayeneler { get; set; } = new();
 
+    public List<AsiKaydi> AsiKayitlari { get; set; } = new();
+
     /// <summary>Veteriner ekranda unvanıyla görünür: "Dr. Ahmet Kaya".</summary>
     public override string GosterimAdi() => $"Dr. {AdSoyad}";
 }
