@@ -22,6 +22,20 @@ internal static class CevapCozucu
         return metin.Trim();
     }
 
+    /// <summary>
+    /// Düz metin istenen cevaplardan (hasta özeti, günün özeti) Markdown işaretlerini temizler:
+    /// "# Başlık" satırları atılır, **kalın** yazı işaretleri kaldırılır. "- " madde işaretleri korunur.
+    /// </summary>
+    public static string DuzMetin(string cevap)
+    {
+        var satirlar = TemizMetin(cevap)
+            .Split('\n')
+            .Select(s => s.TrimEnd('\r'))
+            .Where(s => !s.TrimStart().StartsWith('#'))
+            .Select(s => s.Replace("**", string.Empty).Replace("__", string.Empty));
+        return string.Join("\n", satirlar).Trim();
+    }
+
     public static (string TibbiKayit, string SahipMesaji, List<string> Uyarilar) NotCevabi(string cevap, string saglayici)
     {
         var metin = TemizMetin(cevap);

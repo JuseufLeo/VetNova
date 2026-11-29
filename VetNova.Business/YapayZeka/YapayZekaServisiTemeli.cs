@@ -41,7 +41,9 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
             TibbiKayit = tibbiKayit,
             SahipMesaji = YerTutuculariDoldur(sahipMesaji, muayene),
             Uyarilar = kuralUyarilari
-                .Concat(yzUyarilari.Select(u => new KlinikUyari { Tur = UyariTuru.Diger, Mesaj = u, KuralKaynakli = false }))
+                .Concat(yzUyarilari
+                    .Where(u => !KuralUyarisiniTekrarliyor(u, kuralUyarilari))
+                    .Select(u => new KlinikUyari { Tur = UyariTuru.Diger, Mesaj = u, KuralKaynakli = false }))
                 .ToList(),
             Saglayici = SaglayiciAdi,
         };
@@ -53,7 +55,7 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
             IstemSablonlari.HastaOzetiSistemMesaji,
             IstemSablonlari.HastaOzetiKullaniciMesaji(hastaKarti, DateTime.Today),
             jsonIste: false, iptal).ConfigureAwait(false);
-        return CevapCozucu.TemizMetin(cevap);
+        return CevapCozucu.DuzMetin(cevap);
     }
 
     public async Task<string> GunOzetiAsync(PanoOzeti pano, CancellationToken iptal = default)
@@ -62,7 +64,7 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
             IstemSablonlari.GunOzetiSistemMesaji,
             IstemSablonlari.GunOzetiKullaniciMesaji(pano, DateTime.Today),
             jsonIste: false, iptal).ConfigureAwait(false);
-        return CevapCozucu.TemizMetin(cevap);
+        return CevapCozucu.DuzMetin(cevap);
     }
 
     /// <summary>İsteği gönderir; ağ, süre aşımı ve okuma hatalarını anlaşılır Türkçe mesaja çevirir.</summary>
@@ -94,6 +96,17 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
         if (string.IsNullOrWhiteSpace(cevap))
             throw new IslemHatasiException($"{SaglayiciAdi} boş cevap döndürdü. Lütfen tekrar deneyin.");
         return cevap;
+    }
+
+    /// <summary>
+    /// Yapay zeka, kodun zaten bulduğu bir konuyu (tekrarlayan şikayet, alerji) tekrar yazdıysa
+    /// aynı uyarı ekranda iki kez görünmesin diye atlanır.
+    /// </summary>
+    private static bool KuralUyarisiniTekrarliyor(string yzUyarisi, IReadOnlyList<KlinikUyari> kuralUyarilari)
+    {
+        var metin = yzUyarisi.ToLower(new System.Globalization.CultureInfo("tr-TR"));
+        return (metin.Contains("tekrarla") && kuralUyarilari.Any(k => k.Tur == UyariTuru.TekrarlayanSikayet))
+            || (metin.Contains("alerji") && kuralUyarilari.Any(k => k.Tur == UyariTuru.AlerjiCakismasi));
     }
 
     /// <summary>Sahip ve hekim adını, cevap geldikten sonra bilgisayarda ekler (adlar dışarı gönderilmez).</summary>

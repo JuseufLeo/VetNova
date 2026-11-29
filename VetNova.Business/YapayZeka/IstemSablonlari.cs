@@ -24,7 +24,9 @@ internal static class IstemSablonlari
 
         KURALLAR
         - Yalnızca verilen bilgileri kullan. Bulgu, ilaç, doz veya tanı uydurma; eksik bilgi için "belirtilmedi" yaz.
-        - Tanıyı hekim koyar: ön tanıyı hekimin notundan al, kendi tanını ekleme.
+        - Tanıyı hekim koyar: ön tanıyı yalnızca hekimin bugünkü notundan veya "Hekimin tanısı" satırından al. Hekim bugün tanı yazmadıysa "Belirtilmedi" yaz.
+        - Geçmiş ziyaretlerin tanısını ve tedavisini bugünün tanısı veya tedavisi gibi yazma; geçmişi yalnızca Anamnez'de ve uyarılarda an.
+        - Vital bulguları olduğu gibi aktar; normal/anormal yorumu yapma.
         - Dil: düzgün, akıcı, yazım kurallarına uygun Türkçe.
         - "SİSTEMİN BULDUĞU UYARILAR" bölümündeki her uyarıyı uyarılar listesine ve tıbbi kaydın Plan kısmına mutlaka yansıt.
 

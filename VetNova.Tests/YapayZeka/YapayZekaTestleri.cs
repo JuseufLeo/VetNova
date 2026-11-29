@@ -141,6 +141,32 @@ public class YapayZekaTestleri
         Assert.Contains("Ollama'ya ulaşılamadı", hata.Message);
     }
 
+    [Fact]
+    public async Task Kodun_buldugu_uyariyi_tekrarlayan_yapay_zeka_uyarisi_iki_kez_gosterilmez()
+    {
+        var (bugun, gecmis) = Senaryolar.Duman();
+        const string cevap = """
+            {"tibbiKayit":"Anamnez: ...","sahipMesaji":"...",
+             "uyarilar":["Tekrarlayan şikayet: 12.05.2026 tarihinde de topallama var.", "Röntgen çekilmesi önerilir."]}
+            """;
+
+        var taslak = await new SahteYapayZeka(cevap).NotuDuzenleAsync(bugun, gecmis);
+
+        Assert.Single(taslak.Uyarilar, u => u.Mesaj.StartsWith("Tekrarlayan şikayet"));
+        Assert.Equal("Röntgen çekilmesi önerilir.", Assert.Single(taslak.Uyarilar, u => !u.KuralKaynakli).Mesaj);
+    }
+
+    [Fact]
+    public async Task Duz_metin_ozetlerden_bicimlendirme_isaretleri_temizlenir()
+    {
+        var (bugun, _) = Senaryolar.Duman();
+        var yz = new SahteYapayZeka("# Duman - Golden Retriever\n\n**Özet:** Duman iyi durumda.");
+
+        var ozet = await yz.HastaOzetiAsync(bugun.Hayvan);
+
+        Assert.Equal("Özet: Duman iyi durumda.", ozet);
+    }
+
     // ---------- Sağlayıcı seçimi ----------
 
     private static IConfiguration Ayarlar(params (string Anahtar, string Deger)[] degerler)
