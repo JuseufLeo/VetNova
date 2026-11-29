@@ -13,6 +13,12 @@ public interface IYapayZekaServisi
     string SaglayiciAdi { get; }
 
     /// <summary>
+    /// Uygulama açılırken arka planda çağrılır: yerel modeli belleğe önceden yükler ("ısıtma"),
+    /// böylece hekimin ilk isteği beklemez. Bulut sağlayıcılarda bir şey yapmaz. Hata fırlatmaz.
+    /// </summary>
+    Task HazirlaAsync(CancellationToken iptal = default);
+
+    /// <summary>
     /// Hekimin kısa notunu (1) düzenli tıbbi kayda ve (2) sahibe gidecek sade mesaja çevirir.
     /// Hastanın geçmiş muayenelerini de okur; tekrarlayan şikayet ve alerji çakışmasını uyarı olarak verir.
     /// </summary>

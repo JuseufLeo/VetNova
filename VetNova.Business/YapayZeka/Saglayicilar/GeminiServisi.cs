@@ -49,7 +49,16 @@ public class GeminiServisi : YapayZekaServisiTemeli
             },
         };
 
-        using var cevap = await _http.PostAsJsonAsync($"v1beta/models/{_model}:generateContent", istek, JsonAyari, iptal).ConfigureAwait(false);
+        // 503 (sunucu yoğun) genelde birkaç saniyede geçer: 2 saniye bekleyip bir kez daha denenir.
+        var cevap = await _http.PostAsJsonAsync($"v1beta/models/{_model}:generateContent", istek, JsonAyari, iptal).ConfigureAwait(false);
+        if (cevap.StatusCode == HttpStatusCode.ServiceUnavailable)
+        {
+            cevap.Dispose();
+            await Task.Delay(TimeSpan.FromSeconds(2), iptal).ConfigureAwait(false);
+            cevap = await _http.PostAsJsonAsync($"v1beta/models/{_model}:generateContent", istek, JsonAyari, iptal).ConfigureAwait(false);
+        }
+
+        using var kapatilacakCevap = cevap;
         var govde = await cevap.Content.ReadAsStringAsync(iptal).ConfigureAwait(false);
 
         if (!cevap.IsSuccessStatusCode)

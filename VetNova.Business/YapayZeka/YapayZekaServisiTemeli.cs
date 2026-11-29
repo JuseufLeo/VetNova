@@ -13,6 +13,9 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
 {
     public abstract string SaglayiciAdi { get; }
 
+    /// <summary>Varsayılan: hazırlık gerekmez (bulut sağlayıcılar). Yerel sağlayıcılar modeli belleğe yüklemek için ezer.</summary>
+    public virtual Task HazirlaAsync(CancellationToken iptal = default) => Task.CompletedTask;
+
     /// <summary>Sağlayıcıya hiç ulaşılamadığında gösterilecek mesaj.</summary>
     protected abstract string UlasilamadiMesaji { get; }
 

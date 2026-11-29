@@ -27,6 +27,9 @@ public class YapayZekaAsistani
 
     public string SaglayiciAdi => _yapayZeka.SaglayiciAdi;
 
+    /// <summary>Uygulama açılırken arka planda çağrılır; yerel modeli belleğe yükler (hata fırlatmaz).</summary>
+    public Task HazirlaAsync(CancellationToken iptal = default) => _yapayZeka.HazirlaAsync(iptal);
+
     /// <summary>Muayene ekranındaki "Yapay zeka ile düzenle" butonu: tıbbi kayıt + sahip mesajı + uyarılar.</summary>
     public Task<MuayeneTaslagi> MuayeneTaslagiHazirlaAsync(int muayeneId, CancellationToken iptal = default)
     {

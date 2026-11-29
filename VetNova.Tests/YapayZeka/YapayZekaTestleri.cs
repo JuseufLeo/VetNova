@@ -191,6 +191,14 @@ public class YapayZekaTestleri
         Assert.Equal("Özet: Duman iyi durumda.", ozet);
     }
 
+    [Fact]
+    public async Task Ollama_kapaliyken_isitma_hata_firlatmaz()
+    {
+        var ollama = new OllamaServisi("http://127.0.0.1:1", "deneme-modeli", TimeSpan.FromSeconds(5));
+
+        await ollama.HazirlaAsync(); // Hata fırlatmamalı; uygulama açılışı durmamalı.
+    }
+
     // ---------- Sağlayıcı seçimi ----------
 
     private static IConfiguration Ayarlar(params (string Anahtar, string Deger)[] degerler)
