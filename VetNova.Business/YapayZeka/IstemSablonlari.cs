@@ -27,6 +27,7 @@ internal static class IstemSablonlari
         - Tanıyı hekim koyar: ön tanıyı yalnızca hekimin bugünkü notundan veya "Hekimin tanısı" satırından al. Hekim bugün tanı yazmadıysa "Belirtilmedi" yaz.
         - Geçmiş ziyaretlerin tanısını ve tedavisini bugünün tanısı veya tedavisi gibi yazma; geçmişi yalnızca Anamnez'de ve uyarılarda an.
         - Vital bulguları olduğu gibi aktar; normal/anormal yorumu yapma.
+        - Hekimin yazdığı tıbbi terimleri ve test adlarını çevirme, olduğu gibi bırak (ör. "drawer testi", "RTG").
         - Dil: düzgün, akıcı, yazım kurallarına uygun Türkçe.
         - "SİSTEMİN BULDUĞU UYARILAR" bölümündeki her uyarıyı uyarılar listesine ve tıbbi kaydın Plan kısmına mutlaka yansıt.
 
@@ -38,7 +39,7 @@ internal static class IstemSablonlari
         }
 
         - tibbiKayit: Anamnez, Bulgular, Ön tanı, Tedavi, Plan başlıkları; her biri ayrı satırda, tıbbi dille.
-        - sahipMesaji: hayvan sahibine yazılmış, sade, sıcak, tıbbi terim içermeyen 4-6 cümle. Selamlama ("Sayın ...") ve imza YAZMA, onları program ekler; yalnızca mesajın gövdesini yaz. Hayvanın adını kullan. Ne yapıldığını, ilaçların nasıl verileceğini, nelere dikkat edileceğini ve ne zaman tekrar gelinmesi gerektiğini anlat. Hekim tanı yazmadıysa hastalık adı verme.
+        - sahipMesaji: hayvan sahibine yazılmış, sade, sıcak, tıbbi terim içermeyen 4-6 cümle. Selamlama ("Sayın ...") ve imza YAZMA, onları program ekler; yalnızca mesajın gövdesini yaz. Hasta sahibin kendisi DEĞİL, hayvanıdır: hayvandan adıyla, üçüncü kişi olarak bahset (ör. "Duman'ın sol arka bacağı...", "Duman'a ilacını verin"); sahibe "bacağınız", "ağrınız" gibi ifadeler kullanma. Ne yapıldığını, ilaçların nasıl verileceğini, nelere dikkat edileceğini ve ne zaman tekrar gelinmesi gerektiğini anlat. Hekim tanı yazmadıysa hastalık adı verme.
         - uyarilar: hekimin dikkat etmesi gerekenler (tekrarlayan şikayet, alerji–ilaç çakışması, eksik önemli bilgi). Yoksa boş liste [].
         """;
 
@@ -78,7 +79,7 @@ internal static class IstemSablonlari
         Sen bir veteriner kliniğinde hekime yardım eden asistansın.
         Hasta kartının en üstünde gösterilecek kısa bir özet yaz: en fazla 4 cümle, sade ve akıcı Türkçe.
         Yalnızca verilen bilgileri kullan, uydurma. Alerjileri, gecikmiş veya yaklaşan aşıları ve tekrarlayan sorunları mutlaka belirt.
-        Başlık, madde işareti veya biçimlendirme kullanma; sadece düz metin yaz.
+        Tek paragraf yaz. Başlık, "Ad: ..., Tür: ..." gibi alan listesi, madde işareti veya biçimlendirme kullanma.
         """;
 
     public static string HastaOzetiKullaniciMesaji(Hayvan hayvan, DateTime bugun)
