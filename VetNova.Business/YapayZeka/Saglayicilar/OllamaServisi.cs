@@ -32,22 +32,13 @@ public class OllamaServisi : YapayZekaServisiTemeli
     protected override string UlasilamadiMesaji =>
         $"Ollama'ya ulaşılamadı ({_adres}). Ollama uygulamasının açık olduğundan emin olun.";
 
+    // Yeni modeller cevap vermeden önce uzun bir "düşünme" metni üretebilir; bu iş için gereksiz ve çok yavaş.
+    // Düşünmeyi desteklemeyen bir model "think" ayarını reddederse bir daha göndermeyiz.
+    private bool _dusunmeAyariDesteklenir = true;
+
     protected override async Task<string> TamamlaAsync(string sistemMesaji, string kullaniciMesaji, bool jsonIste, CancellationToken iptal)
     {
-        var istek = new
-        {
-            model = _model,
-            stream = false,
-            format = jsonIste ? "json" : null,
-            options = new { temperature = 0.3 },
-            messages = new[]
-            {
-                new { role = "system", content = sistemMesaji },
-                new { role = "user", content = kullaniciMesaji },
-            },
-        };
-
-        using var cevap = await _http.PostAsJsonAsync("/api/chat", istek, JsonAyari, iptal).ConfigureAwait(false);
+        using var cevap = await GonderAsync(sistemMesaji, kullaniciMesaji, jsonIste, iptal).ConfigureAwait(false);
 
         if (cevap.StatusCode == HttpStatusCode.NotFound)
             throw new IslemHatasiException(
@@ -58,5 +49,39 @@ public class OllamaServisi : YapayZekaServisiTemeli
 
         using var belge = JsonDocument.Parse(await cevap.Content.ReadAsStringAsync(iptal).ConfigureAwait(false));
         return belge.RootElement.GetProperty("message").GetProperty("content").GetString() ?? string.Empty;
+    }
+
+    private async Task<HttpResponseMessage> GonderAsync(string sistemMesaji, string kullaniciMesaji, bool jsonIste, CancellationToken iptal)
+    {
+        var istek = new
+        {
+            model = _model,
+            stream = false,
+            think = _dusunmeAyariDesteklenir ? false : (bool?)null,
+            format = jsonIste ? "json" : null,
+            // num_ctx: komut + geçmiş ziyaretler + cevap rahat sığsın diye 8 bin token'lık bağlam.
+            options = new { temperature = 0.3, num_ctx = 8192 },
+            messages = new[]
+            {
+                new { role = "system", content = sistemMesaji },
+                new { role = "user", content = kullaniciMesaji },
+            },
+        };
+
+        var cevap = await _http.PostAsJsonAsync("/api/chat", istek, JsonAyari, iptal).ConfigureAwait(false);
+
+        if (_dusunmeAyariDesteklenir && cevap.StatusCode == HttpStatusCode.BadRequest)
+        {
+            var govde = await cevap.Content.ReadAsStringAsync(iptal).ConfigureAwait(false);
+            if (govde.Contains("think", StringComparison.OrdinalIgnoreCase))
+            {
+                cevap.Dispose();
+                _dusunmeAyariDesteklenir = false;
+                return await GonderAsync(sistemMesaji, kullaniciMesaji, jsonIste, iptal).ConfigureAwait(false);
+            }
+            // Başka bir 400 hatası: gövde okundu, çağıran tarafın tekrar okuyabilmesi için yeniden sarılır.
+            cevap.Content = new StringContent(govde);
+        }
+        return cevap;
     }
 }
