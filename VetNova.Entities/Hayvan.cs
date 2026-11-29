@@ -61,6 +61,10 @@ public class Hayvan : BaseEntity
         set => _alerjiler = Dogrula.Istege(value);
     }
 
+    public List<Randevu> Randevular { get; set; } = new();
+
+    public List<Muayene> Muayeneler { get; set; } = new();
+
     /// <summary>Tam yıl olarak yaş. Doğum tarihi bilinmiyorsa null döner.</summary>
     public int? Yas(DateTime? bugun = null)
     {

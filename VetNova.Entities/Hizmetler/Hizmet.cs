@@ -22,6 +22,9 @@ public abstract class Hizmet : BaseEntity
         set => _birimFiyat = Dogrula.NegatifOlamaz(value, "Birim fiyat");
     }
 
+    /// <summary>Bu hizmetin kullanıldığı muayene kalemleri.</summary>
+    public List<MuayeneKalemi> MuayeneKalemleri { get; set; } = new();
+
     /// <summary>Ekranda görünecek tür adı: "İlaç" ya da "İşlem".</summary>
     public abstract string TurAdi { get; }
 
