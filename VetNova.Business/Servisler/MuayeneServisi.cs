@@ -1,0 +1,182 @@
+using Microsoft.EntityFrameworkCore;
+using VetNova.Data;
+using VetNova.Data.Depolar;
+using VetNova.Entities;
+
+namespace VetNova.Business;
+
+/// <summary>Muayene ekranının işlemleri: başlatma, işlem/ilaç ekleme, yapay zeka kaydı, tamamlama.</summary>
+public class MuayeneServisi : BaseServis<Muayene>
+{
+    public MuayeneServisi(Func<VetNovaDbContext>? contextFabrikasi = null)
+        : base(contextFabrikasi)
+    {
+    }
+
+    protected override string VarlikAdi => "Muayene";
+
+    protected override List<Muayene> ListeyiGetir(VetNovaDbContext db, IRepository<Muayene> depo)
+        => depo.Listele(null, m => m.Hayvan, m => m.Veteriner).OrderByDescending(m => m.Tarih).ToList();
+
+    // ---------- Başlatma ----------
+
+    /// <summary>Randevusu olan hasta için muayene açar; randevu "Muayenede" olur.</summary>
+    public Muayene RandevudanBaslat(int randevuId)
+        => Calistir(db =>
+        {
+            var randevu = db.Randevular.Find(randevuId)
+                ?? throw new GecersizVeriException("Randevu bulunamadı. Silinmiş olabilir; listeyi yenileyin.");
+
+            if (db.Muayeneler.Any(m => m.RandevuId == randevuId))
+                throw new GecersizVeriException("Bu randevu için muayene zaten başlatılmış.");
+
+            RandevuDurumKurallari.GecisiKontrolEt(randevu.Durum, RandevuDurumu.Muayenede);
+            randevu.Durum = RandevuDurumu.Muayenede;
+
+            var muayene = new Muayene
+            {
+                HayvanId = randevu.HayvanId,
+                VeterinerId = randevu.VeterinerId,
+                RandevuId = randevu.Id,
+                Tarih = DateTime.Now,
+                Sikayet = randevu.Neden,
+            };
+            new Repository<Muayene>(db).Ekle(muayene); // Randevunun yeni durumu da aynı anda kaydedilir.
+            return muayene;
+        });
+
+    /// <summary>Randevusuz gelen (acil) hasta için muayene açar.</summary>
+    public Muayene AcilMuayeneBaslat(int hayvanId, int veterinerId, string? sikayet)
+        => Calistir(db =>
+        {
+            if (!db.Hayvanlar.Any(h => h.Id == hayvanId))
+                throw new GecersizVeriException("Hayvan", "Lütfen muayene edilecek hastayı seçin.");
+            if (!db.Veterinerler.Any(v => v.Id == veterinerId))
+                throw new GecersizVeriException("Veteriner", "Lütfen muayeneyi yapan veterineri seçin.");
+
+            var muayene = new Muayene { HayvanId = hayvanId, VeterinerId = veterinerId, Tarih = DateTime.Now, Sikayet = sikayet };
+            new Repository<Muayene>(db).Ekle(muayene);
+            return muayene;
+        });
+
+    // ---------- Okuma ----------
+
+    /// <summary>Muayene ekranı için tüm ayrıntılarıyla tek muayene.</summary>
+    public Muayene DetayGetir(int muayeneId)
+        => Calistir(db => DetaySorgusu(db).FirstOrDefault(m => m.Id == muayeneId) ?? throw Bulunamadi());
+
+    /// <summary>
+    /// Hastanın önceki ziyaretleri, yeniden eskiye ("Önceki ziyaretler" kartları ve yapay zekanın okuyacağı geçmiş).
+    /// Açık olan muayene listeye dahil edilmez.
+    /// </summary>
+    public List<Muayene> OncekiZiyaretler(int hayvanId, int? haricMuayeneId = null)
+        => Calistir(db => DetaySorgusu(db)
+            .Where(m => m.HayvanId == hayvanId && m.Id != haricMuayeneId)
+            .OrderByDescending(m => m.Tarih)
+            .ToList());
+
+    private static IQueryable<Muayene> DetaySorgusu(VetNovaDbContext db)
+        => db.Muayeneler.AsNoTracking()
+            .AsSplitQuery()
+            .Include(m => m.Hayvan).ThenInclude(h => h.Sahip)
+            .Include(m => m.Veteriner)
+            .Include(m => m.Randevu)
+            .Include(m => m.Kalemler).ThenInclude(k => k.Hizmet)
+            .Include(m => m.Fatura);
+
+    // ---------- İşlem / ilaç kalemleri ----------
+
+    /// <summary>Muayeneye işlem veya ilaç ekler; fiyat hizmetin kendi kuralıyla hesaplanır.</summary>
+    public MuayeneKalemi KalemEkle(int muayeneId, int hizmetId, int adet = 1, string? doz = null)
+        => Calistir(db =>
+        {
+            if (!db.Muayeneler.Any(m => m.Id == muayeneId))
+                throw Bulunamadi();
+            FaturaKesilmemisOlmali(db, muayeneId);
+
+            var hizmet = db.Hizmetler.Find(hizmetId)
+                ?? throw new GecersizVeriException("Hizmet", "Lütfen bir işlem veya ilaç seçin.");
+
+            var kalem = new MuayeneKalemi { MuayeneId = muayeneId, Hizmet = hizmet, Adet = adet, Doz = doz };
+            kalem.FiyatiHesapla();
+            new Repository<MuayeneKalemi>(db).Ekle(kalem);
+            return kalem;
+        });
+
+    public void KalemSil(int kalemId)
+        => Calistir(db =>
+        {
+            var kalem = db.MuayeneKalemleri.Find(kalemId)
+                ?? throw new GecersizVeriException("Silinecek işlem bulunamadı. Listeyi yenileyin.");
+            FaturaKesilmemisOlmali(db, kalem.MuayeneId);
+            new Repository<MuayeneKalemi>(db).Sil(kalemId);
+        });
+
+    private static void FaturaKesilmemisOlmali(VetNovaDbContext db, int muayeneId)
+    {
+        if (db.Faturalar.Any(f => f.MuayeneId == muayeneId))
+            throw new GecersizVeriException("Faturası kesilmiş muayenenin işlemleri ve ilaçları değiştirilemez.");
+    }
+
+    // ---------- Yapay zeka ve tamamlama ----------
+
+    /// <summary>
+    /// Yapay zekanın hazırladığı tıbbi kaydı ve sahip mesajını kaydeder.
+    /// Hekim onaylamadıysa hiçbir şey kaydedilmez ("Onayla ve kayda ekle" butonu).
+    /// </summary>
+    public void YapayZekaCiktisiniKaydet(int muayeneId, string? tibbiKayit, string? sahipMesaji, bool hekimOnayladi)
+        => Calistir(db =>
+        {
+            if (!hekimOnayladi)
+                throw new GecersizVeriException("Yapay zeka çıktısı hekim onayı olmadan kaydedilemez.");
+            if (string.IsNullOrWhiteSpace(tibbiKayit) && string.IsNullOrWhiteSpace(sahipMesaji))
+                throw new GecersizVeriException("Kaydedilecek yapay zeka metni boş.");
+
+            var muayene = db.Muayeneler.Find(muayeneId) ?? throw Bulunamadi();
+            muayene.YzTibbiKayit = tibbiKayit?.Trim();
+            muayene.YzSahipMesaji = sahipMesaji?.Trim();
+            db.SaveChanges();
+        });
+
+    /// <summary>Muayeneyi bitirir: tanı zorunludur; randevusu varsa randevu "Tamamlandı" olur.</summary>
+    public void Tamamla(int muayeneId)
+        => Calistir(db =>
+        {
+            var muayene = db.Muayeneler.Find(muayeneId) ?? throw Bulunamadi();
+            if (string.IsNullOrWhiteSpace(muayene.Tani))
+                throw new GecersizVeriException("Tanı", "Muayeneyi tamamlamak için tanı girilmelidir.");
+
+            if (muayene.RandevuId is not null)
+            {
+                var randevu = db.Randevular.Find(muayene.RandevuId);
+                if (randevu is not null && randevu.Durum == RandevuDurumu.Muayenede)
+                    randevu.Durum = RandevuDurumu.Tamamlandi;
+            }
+            db.SaveChanges();
+        });
+
+    // ---------- Kurallar ----------
+
+    protected override void KaydetmedenOnceKontrol(VetNovaDbContext db, Muayene muayene, Muayene? mevcut)
+    {
+        if (mevcut is null)
+            throw new GecersizVeriException("Yeni muayene \"Randevudan başlat\" ya da \"Acil muayene\" ile açılmalıdır.");
+
+        if (muayene.HayvanId != mevcut.HayvanId || muayene.RandevuId != mevcut.RandevuId)
+            throw new GecersizVeriException("Muayenenin hastası ve randevusu sonradan değiştirilemez.");
+
+        // Yapay zeka metinleri sadece hekim onayıyla (YapayZekaCiktisiniKaydet) değişebilir.
+        if (muayene.YzTibbiKayit != mevcut.YzTibbiKayit || muayene.YzSahipMesaji != mevcut.YzSahipMesaji)
+            throw new GecersizVeriException("Yapay zeka metinleri yalnızca hekim onayıyla (\"Onayla ve kayda ekle\") kaydedilebilir.");
+    }
+
+    protected override void SilmedenOnceKontrol(VetNovaDbContext db, Muayene muayene)
+    {
+        if (db.Faturalar.Any(f => f.MuayeneId == muayene.Id))
+            throw new GecersizVeriException("Faturası kesilmiş muayene silinemez. Mali kayıtlar korunmalıdır.");
+
+        // Muayene silinince bağlı randevu "Geldi" durumuna döner; hasta yeniden muayeneye alınabilir.
+        if (muayene.RandevuId is not null && db.Randevular.Find(muayene.RandevuId) is { } randevu)
+            randevu.Durum = RandevuDurumu.Geldi;
+    }
+}
