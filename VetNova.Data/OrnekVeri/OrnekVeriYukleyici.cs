@@ -188,6 +188,18 @@ public static class OrnekVeriYukleyici
         db.Randevular.AddRange(randevular);
         db.AsiKayitlari.AddRange(asiKayitlari);
 
+        // Boncuk'un yaklaşan kuduz aşısı için 2 gün önce SMS ile hatırlatma yapılmış (hatırlatma geçmişi örneği).
+        db.Hatirlatmalar.Add(new Hatirlatma
+        {
+            Sahip = burak,
+            GonderimTarihi = bugun.AddDays(-2).AddHours(10),
+            Kanal = HatirlatmaKanali.Sms,
+            YapayZekaIleHazirlandi = false,
+            Metin = "Sayın Burak Şahin,\n\nBoncuk'un kuduz aşısının zamanı yaklaşıyor. Uygun olduğunuz bir gün için " +
+                    "kliniğimizden randevu almanızı rica ederiz.\n\nSağlıklı günler dileriz,\nVetNova Veteriner Kliniği",
+            AsiKayitlari = { asiKayitlari.First(a => a.Hayvan == boncuk && a.Asi == kuduz) },
+        });
+
         db.SaveChanges();
         return true;
     }

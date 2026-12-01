@@ -22,6 +22,21 @@ namespace VetNova.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("HatirlatmaAsiKayitlari", b =>
+                {
+                    b.Property<int>("HatirlatmaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AsiKaydiId")
+                        .HasColumnType("int");
+
+                    b.HasKey("HatirlatmaId", "AsiKaydiId");
+
+                    b.HasIndex("AsiKaydiId");
+
+                    b.ToTable("HatirlatmaAsiKayitlari");
+                });
+
             modelBuilder.Entity("VetNova.Entities.Asi", b =>
                 {
                     b.Property<int>("Id")
@@ -122,6 +137,43 @@ namespace VetNova.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Faturalar", (string)null);
+                });
+
+            modelBuilder.Entity("VetNova.Entities.Hatirlatma", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("GonderimTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Kanal")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Metin")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime>("OlusturmaTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SahipId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("YapayZekaIleHazirlandi")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GonderimTarihi");
+
+                    b.HasIndex("SahipId");
+
+                    b.ToTable("Hatirlatmalar", (string)null);
                 });
 
             modelBuilder.Entity("VetNova.Entities.Hayvan", b =>
@@ -457,6 +509,21 @@ namespace VetNova.Data.Migrations
                     b.HasDiscriminator().HasValue("Islem");
                 });
 
+            modelBuilder.Entity("HatirlatmaAsiKayitlari", b =>
+                {
+                    b.HasOne("VetNova.Entities.AsiKaydi", null)
+                        .WithMany()
+                        .HasForeignKey("AsiKaydiId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("VetNova.Entities.Hatirlatma", null)
+                        .WithMany()
+                        .HasForeignKey("HatirlatmaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("VetNova.Entities.AsiKaydi", b =>
                 {
                     b.HasOne("VetNova.Entities.Asi", "Asi")
@@ -493,6 +560,17 @@ namespace VetNova.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Muayene");
+                });
+
+            modelBuilder.Entity("VetNova.Entities.Hatirlatma", b =>
+                {
+                    b.HasOne("VetNova.Entities.Sahip", "Sahip")
+                        .WithMany("Hatirlatmalar")
+                        .HasForeignKey("SahipId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Sahip");
                 });
 
             modelBuilder.Entity("VetNova.Entities.Hayvan", b =>
@@ -603,6 +681,8 @@ namespace VetNova.Data.Migrations
 
             modelBuilder.Entity("VetNova.Entities.Sahip", b =>
                 {
+                    b.Navigation("Hatirlatmalar");
+
                     b.Navigation("Hayvanlar");
                 });
 

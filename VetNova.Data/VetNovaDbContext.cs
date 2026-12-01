@@ -24,6 +24,7 @@ public class VetNovaDbContext : DbContext
     public DbSet<Asi> Asilar => Set<Asi>();
     public DbSet<AsiKaydi> AsiKayitlari => Set<AsiKaydi>();
     public DbSet<Fatura> Faturalar => Set<Fatura>();
+    public DbSet<Hatirlatma> Hatirlatmalar => Set<Hatirlatma>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
