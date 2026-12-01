@@ -29,4 +29,10 @@ public interface IYapayZekaServisi
 
     /// <summary>Ana ekrandaki "Günün özeti" paneli.</summary>
     Task<string> GunOzetiAsync(PanoOzeti pano, CancellationToken iptal = default);
+
+    /// <summary>
+    /// Tek bir sahibin, zamanı yaklaşan veya geçen aşıları için kişisel hatırlatma mesajı yazar.
+    /// Yapay zekaya yalnızca hayvan ve aşı bilgileri gider; selamlama (sahibin adı) ve imza bilgisayarda eklenir.
+    /// </summary>
+    Task<string> AsiHatirlatmasiAsync(IReadOnlyList<AsiKaydi> kayitlar, DateTime bugun, CancellationToken iptal = default);
 }

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using VetNova.Entities;
 
 namespace VetNova.Business;
@@ -71,6 +70,23 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
         return CevapCozucu.DuzMetin(cevap);
     }
 
+    public async Task<string> AsiHatirlatmasiAsync(IReadOnlyList<AsiKaydi> kayitlar, DateTime bugun, CancellationToken iptal = default)
+    {
+        if (kayitlar.Count == 0)
+            throw new GecersizVeriException("Hatırlatılacak aşı seçilmedi.");
+        if (kayitlar.Any(k => k.Hayvan is null || k.Asi is null))
+            throw new GecersizVeriException("Aşı kayıtlarının hayvan ve aşı bilgileri yüklenmemiş.");
+        if (kayitlar.Select(k => k.Hayvan.SahipId).Distinct().Count() > 1)
+            throw new GecersizVeriException("Bir hatırlatma mesajı yalnızca tek bir sahibin hayvanlarını kapsayabilir.");
+
+        var cevap = await GuvenliTamamlaAsync(
+            IstemSablonlari.AsiHatirlatmaSistemMesaji,
+            IstemSablonlari.AsiHatirlatmaKullaniciMesaji(kayitlar, bugun),
+            jsonIste: false, iptal).ConfigureAwait(false);
+
+        return MesajBicimleyici.Tamamla(CevapCozucu.DuzMetin(cevap), kayitlar[0].Hayvan.Sahip?.AdSoyad, MesajBicimleyici.KlinikImzasi);
+    }
+
     /// <summary>İsteği gönderir; ağ, süre aşımı ve okuma hatalarını anlaşılır Türkçe mesaja çevirir.</summary>
     private async Task<string> GuvenliTamamlaAsync(string sistem, string kullanici, bool jsonIste, CancellationToken iptal)
     {
@@ -113,30 +129,8 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
             || (metin.Contains("alerji") && kuralUyarilari.Any(k => k.Tur == UyariTuru.AlerjiCakismasi));
     }
 
-    // Modelin kendi eklediği selamlama ("Sayın Duman sahibim," gibi) ve kapanış/imza satırları.
-    private static readonly Regex SelamlamaIfadesi =
-        new(@"^\s*(Sayın|Değerli|Sevgili|Merhaba|Kıymetli)\b[^,\n]{0,60}[,!]\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex KapanisSatiri =
-        new(@"^\s*(Saygı|Sevgi|Sağlıklı günler|Geçmiş olsun|Dr\.|VetNova).*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
-    /// <summary>
-    /// Sahip mesajının selamlamasını ve imzasını bilgisayarda ekler. Böylece sahibin adı yapay zekaya hiç gönderilmez
-    /// ve her model aynı düzgün biçimde başlayıp biter (küçük modeller yer tutucuları her zaman doğru kullanamıyor).
-    /// </summary>
+    /// <summary>Muayene mesajı: selamlama sahibin adıyla, imza muayeneyi yapan hekimle (ikisi de bilgisayarda eklenir).</summary>
     private static string SahipMesajiniTamamla(string govde, Muayene muayene)
-    {
-        var metin = govde
-            .Replace(IstemSablonlari.SahipYeri, string.Empty)
-            .Replace(IstemSablonlari.HekimYeri, string.Empty);
-        metin = SelamlamaIfadesi.Replace(metin.Trim(), string.Empty, 1);
-
-        var satirlar = metin.Split('\n').Select(s => s.TrimEnd('\r')).ToList();
-        while (satirlar.Count > 0 && (string.IsNullOrWhiteSpace(satirlar[^1]) || KapanisSatiri.IsMatch(satirlar[^1])))
-            satirlar.RemoveAt(satirlar.Count - 1);
-        metin = string.Join("\n", satirlar).Trim();
-
-        var selamlama = muayene.Hayvan.Sahip?.AdSoyad is { Length: > 0 } ad ? $"Sayın {ad}," : "Değerli hayvan sahibimiz,";
-        var imza = muayene.Veteriner?.GosterimAdi() ?? "VetNova Veteriner Kliniği";
-        return $"{selamlama}\n\n{metin}\n\nSağlıklı günler dileriz,\n{imza}";
-    }
+        => MesajBicimleyici.Tamamla(govde, muayene.Hayvan.Sahip?.AdSoyad,
+            muayene.Veteriner?.GosterimAdi() ?? MesajBicimleyici.KlinikImzasi);
 }

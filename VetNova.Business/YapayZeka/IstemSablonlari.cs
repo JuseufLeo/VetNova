@@ -146,6 +146,34 @@ internal static class IstemSablonlari
         return sb.ToString();
     }
 
+    // ---------- Aşı hatırlatması ----------
+
+    public const string AsiHatirlatmaSistemMesaji = """
+        Sen bir veteriner kliniğinin asistanısın. Hayvan sahibine gönderilecek kısa bir aşı hatırlatma mesajının yalnızca GÖVDESİNİ yaz.
+
+        KURALLAR
+        - 3-5 cümle; sıcak, sade, nazik Türkçe. Tıbbi terim kullanma.
+        - Selamlama ("Sayın ...") ve imza YAZMA; onları program ekler.
+        - Her hayvanı adıyla an. Aşı yapılacak olan sahip değil, hayvandır.
+        - Durumu "GECİKTİ" olan aşı için nazik ama net ol, asla suçlama; aşının hayvanı hastalıklara karşı koruduğunu bir cümleyle belirt ve en kısa sürede randevu almalarını rica et.
+        - Durumu "YAKLAŞIYOR" olan aşı için tarihini yaz ve randevu almalarını öner.
+        - Yalnızca verilen bilgileri kullan: fiyat, kampanya, ilaç, hastalık adı veya telefon numarası uydurma.
+        - Düz metin yaz; başlık, madde işareti veya biçimlendirme kullanma.
+        """;
+
+    /// <summary>Hatırlatılacak aşılar. Sahibin adı, telefonu, e-postası ve adresi bilerek eklenmez.</summary>
+    public static string AsiHatirlatmaKullaniciMesaji(IReadOnlyList<AsiKaydi> kayitlar, DateTime bugun)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"HATIRLATILACAK AŞILAR (bugün: {MesajBicimleyici.UzunTarih(bugun)})");
+        foreach (var k in kayitlar.OrderBy(k => k.SonrakiTarih))
+        {
+            var tarih = k.SonrakiTarih is null ? "belirlenmemiş" : MesajBicimleyici.UzunTarih(k.SonrakiTarih.Value);
+            sb.AppendLine($"- {k.Hayvan.Ad} ({k.Hayvan.Tur.GorunenAd()}): {k.Asi.Ad} — sonraki doz {tarih} → {AsiZamani.DurumMetni(k, bugun)}");
+        }
+        return sb.ToString();
+    }
+
     /// <summary>Randevu durumunu, modelin yanlış anlamayacağı açık bir cümleyle anlatır.</summary>
     private static string DurumAciklamasi(RandevuDurumu durum) => durum switch
     {
