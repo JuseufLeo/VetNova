@@ -169,8 +169,14 @@ internal static class IstemSablonlari
         foreach (var k in kayitlar.OrderBy(k => k.SonrakiTarih))
         {
             var tarih = k.SonrakiTarih is null ? "belirlenmemiş" : MesajBicimleyici.UzunTarih(k.SonrakiTarih.Value);
-            sb.AppendLine($"- {k.Hayvan.Ad} ({k.Hayvan.Tur.GorunenAd()}): {k.Asi.Ad} — sonraki doz {tarih} → {AsiZamani.DurumMetni(k, bugun)}");
+            // Küçük modeller talimata, ilgili verinin hemen yanında yazıldığında daha iyi uyuyor.
+            var talimat = AsiZamani.Gecikmis(k, bugun)
+                ? "mesajda bu aşının zamanının geçtiğini nazikçe ve açıkça söyle"
+                : $"mesajda bu aşının tarihini ({tarih}) mutlaka yaz";
+            sb.AppendLine($"- {k.Hayvan.Ad} ({k.Hayvan.Tur.GorunenAd()}): {k.Asi.Ad} — sonraki doz {tarih} → {AsiZamani.DurumMetni(k, bugun)} → {talimat}");
         }
+        sb.AppendLine();
+        sb.AppendLine("Mesajı hayvan sahibine \"siz\" diye hitap ederek yaz (ör. \"randevu almanızı rica ederiz\").");
         return sb.ToString();
     }
 

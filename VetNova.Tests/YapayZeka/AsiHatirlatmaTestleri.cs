@@ -55,6 +55,17 @@ public class AsiHatirlatmaTestleri
     }
 
     [Fact]
+    public async Task Paragraf_sonundaki_kapanis_cumlesi_imzayla_tekrarlanmaz()
+    {
+        var yz = new SahteYapayZeka("Mia'nın aşısının zamanı geçti, randevu almanızı rica ederiz. Sağlıklı günler dileriz.");
+
+        var mesaj = await yz.AsiHatirlatmasiAsync(MianinAsilari(), Bugun);
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(mesaj, "Sağlıklı günler dileriz"));
+        Assert.Contains("randevu almanızı rica ederiz.\n\nSağlıklı günler dileriz,", mesaj);
+    }
+
+    [Fact]
     public async Task Farkli_sahiplerin_asilari_tek_mesajda_birlestirilemez()
     {
         var kayitlar = MianinAsilari();

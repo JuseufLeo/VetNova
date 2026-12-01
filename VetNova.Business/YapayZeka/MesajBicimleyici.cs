@@ -19,6 +19,9 @@ internal static class MesajBicimleyici
         new(@"^\s*(Sayın|Değerli|Sevgili|Merhaba|Kıymetli)\b[^,\n]{0,60}[,!]\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex KapanisSatiri =
         new(@"^\s*(Saygı|Sevgi|Sağlıklı günler|Geçmiş olsun|Dr\.|VetNova).*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // Paragrafın sonuna eklenmiş kapanış cümlesi ("... düşünebilirsiniz. Sağlıklı günler dileriz.") — imza zaten ekleniyor.
+    private static readonly Regex SondakiKapanisCumlesi =
+        new(@"\s*(Sağlıklı günler dileriz|Saygılarımızla|Sevgilerimizle|İyi günler dileriz)[.!]?\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>Gövdeden modelin selamlama/imzasını ve yer tutucuları temizler, programın selamlama ve imzasını ekler.</summary>
     public static string Tamamla(string govde, string? sahipAdi, string imza)
@@ -31,7 +34,7 @@ internal static class MesajBicimleyici
         var satirlar = metin.Split('\n').Select(s => s.TrimEnd('\r')).ToList();
         while (satirlar.Count > 0 && (string.IsNullOrWhiteSpace(satirlar[^1]) || KapanisSatiri.IsMatch(satirlar[^1])))
             satirlar.RemoveAt(satirlar.Count - 1);
-        metin = string.Join("\n", satirlar).Trim();
+        metin = SondakiKapanisCumlesi.Replace(string.Join("\n", satirlar).Trim(), string.Empty).Trim();
 
         var selamlama = string.IsNullOrWhiteSpace(sahipAdi) ? "Değerli hayvan sahibimiz," : $"Sayın {sahipAdi},";
         return $"{selamlama}\n\n{metin}\n\nSağlıklı günler dileriz,\n{imza}";
