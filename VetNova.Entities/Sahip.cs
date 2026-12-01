@@ -13,6 +13,9 @@ public class Sahip : Kisi
 
     public List<Hayvan> Hayvanlar { get; set; } = new();
 
+    /// <summary>Bu sahibe gönderilmiş aşı hatırlatmaları.</summary>
+    public List<Hatirlatma> Hatirlatmalar { get; set; } = new();
+
     /// <summary>Sahip ekranda sadece adıyla görünür: "Zeynep Arslan".</summary>
     public override string GosterimAdi() => AdSoyad;
 }

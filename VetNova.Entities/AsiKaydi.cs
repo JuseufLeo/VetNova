@@ -41,6 +41,9 @@ public class AsiKaydi : BaseEntity
         SonrakiTarih = Asi.SonrakiTarihHesapla(UygulamaTarihi);
     }
 
+    /// <summary>Bu aşı için sahibe gönderilmiş hatırlatmalar.</summary>
+    public List<Hatirlatma> Hatirlatmalar { get; set; } = new();
+
     /// <summary>Sonraki aşının tarihi geçti mi?</summary>
     public bool GecikmisMi(DateTime? bugun = null)
         => SonrakiTarih is not null && SonrakiTarih.Value.Date < (bugun ?? DateTime.Today).Date;
