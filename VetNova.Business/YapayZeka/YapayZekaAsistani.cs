@@ -15,6 +15,7 @@ public class YapayZekaAsistani
     private readonly MuayeneServisi _muayeneler;
     private readonly HayvanServisi _hayvanlar;
     private readonly OzetServisi _ozet;
+    private readonly AsiHatirlatmaServisi _hatirlatmalar;
 
     /// <param name="yapayZeka">Verilmezse ayar dosyasındaki sağlayıcı kullanılır.</param>
     public YapayZekaAsistani(IYapayZekaServisi? yapayZeka = null, Func<VetNovaDbContext>? contextFabrikasi = null)
@@ -23,6 +24,7 @@ public class YapayZekaAsistani
         _muayeneler = new MuayeneServisi(contextFabrikasi);
         _hayvanlar = new HayvanServisi(contextFabrikasi);
         _ozet = new OzetServisi(contextFabrikasi);
+        _hatirlatmalar = new AsiHatirlatmaServisi(contextFabrikasi);
     }
 
     public string SaglayiciAdi => _yapayZeka.SaglayiciAdi;
@@ -55,4 +57,56 @@ public class YapayZekaAsistani
     /// <summary>Ana ekrandaki "Günün özeti" paneli.</summary>
     public Task<string> GunOzetiAsync(CancellationToken iptal = default)
         => _yapayZeka.GunOzetiAsync(_ozet.PanoyuGetir(), iptal);
+
+    /// <summary>
+    /// Aşısı yaklaşan veya geciken hayvanların sahiplerine, sahip başına tek bir kişisel hatırlatma mesajı hazırlar.
+    /// Hiçbir şey göndermez veya kaydetmez; hekim mesajı gönderince AsiHatirlatmaServisi.GonderildiOlarakKaydet çağrılır.
+    /// Yapay zeka çalışmazsa mesaj hazır şablonla oluşturulur; bir kez hata alınınca kalan sahipler için
+    /// beklemeden doğrudan şablona geçilir.
+    /// </summary>
+    /// <param name="ilerleme">Ekranda "3 / 5 hazırlandı" göstermek için (isteğe bağlı).</param>
+    public async Task<List<HatirlatmaTaslagi>> AsiHatirlatmalariHazirlaAsync(
+        int gunIcinde = AsiHatirlatmaServisi.VarsayilanGun,
+        IProgress<(int Tamamlanan, int Toplam)>? ilerleme = null,
+        CancellationToken iptal = default)
+    {
+        var bugun = DateTime.Today;
+        var adaylar = _hatirlatmalar.SahipBazindaAdaylar(gunIcinde, bugun);
+        var taslaklar = new List<HatirlatmaTaslagi>();
+        string? yapayZekaHatasi = null;
+
+        foreach (var (sahipId, kayitlar) in adaylar)
+        {
+            iptal.ThrowIfCancellationRequested();
+
+            string? metin = null;
+            if (yapayZekaHatasi is null)
+            {
+                try
+                {
+                    metin = await _yapayZeka.AsiHatirlatmasiAsync(kayitlar, bugun, iptal).ConfigureAwait(false);
+                }
+                catch (IslemHatasiException hata)
+                {
+                    yapayZekaHatasi = hata.Message;
+                }
+            }
+
+            var sahip = kayitlar[0].Hayvan.Sahip;
+            taslaklar.Add(new HatirlatmaTaslagi
+            {
+                SahipId = sahipId,
+                SahipAdi = sahip.AdSoyad,
+                Telefon = sahip.Telefon,
+                Eposta = sahip.Eposta,
+                AsiKayitlari = kayitlar,
+                GecikmisVar = kayitlar.Any(k => AsiZamani.Gecikmis(k, bugun)),
+                Metin = metin ?? HatirlatmaSablonu.Olustur(kayitlar, bugun),
+                YapayZekaIleHazirlandi = metin is not null,
+                SablonNedeni = metin is null ? yapayZekaHatasi : null,
+            });
+            ilerleme?.Report((taslaklar.Count, adaylar.Count));
+        }
+        return taslaklar;
+    }
 }
