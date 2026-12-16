@@ -1,5 +1,9 @@
 # Demo günü kontrol listesi
 
+Masaüstünde iki kısayol var:
+- **VetNova** (mor kalp içinde stetoskop simgesi): uygulamayı açar.
+- **VetNova - Demo verisini yenile** (kırmızı daire içinde beyaz yenile oku): tüm verileri silip bugüne göre yeniden oluşturur, önce onay sorar.
+
 ## Demodan önce (sabah, bir kez)
 1. **Ollama açık mı?** Bilgisayar açılınca Ollama genelde kendiliğinden başlar (sağ alttaki bildirim alanında lama simgesi). Yoksa Başlat menüsünden **Ollama**'yı açın. Yapay zeka internetsiz, bu bilgisayarda çalışır.
 2. **VetNova kapalıyken** masaüstündeki **"VetNova - Demo verisini yenile"** kısayoluna çift tıklayın ve **Evet** deyin.
