@@ -21,6 +21,7 @@ public class TestVeritabani
         var baglanti = new SqlConnectionStringBuilder(VeritabaniBaglantisi.BaglantiDizesi())
         {
             InitialCatalog = VeritabaniAdi,
+            AttachDBFilename = string.Empty, // Uygulamanın veritabanı dosyasına (VetNovaDb.mdf) asla bağlanmasın.
         };
 
         // Güvenlik: yanlışlıkla asıl veritabanı silinmesin.

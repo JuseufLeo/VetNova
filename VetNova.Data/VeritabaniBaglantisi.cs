@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
@@ -36,7 +37,33 @@ public static class VeritabaniBaglantisi
         var dizi = YerelAyarlar().GetConnectionString(BaglantiAdi);
         if (string.IsNullOrWhiteSpace(dizi))
             throw new InvalidOperationException($"{AyarDosyasiAdi} içinde \"ConnectionStrings:{BaglantiAdi}\" ayarı yok.");
-        return dizi;
+        return DosyaYolunuCoz(dizi);
+    }
+
+    /// <summary>
+    /// Bağlantı dizesindeki veritabanı dosya yolunu (AttachDbFilename) gerçek yola çevirir.
+    /// SQL Server "%USERPROFILE%" gibi ortam değişkenlerini kendisi çözmez; bu yüzden yol burada,
+    /// kodda açılır (ör. C:\Users\ASUS\VetNovaDb.mdf) ve klasör yoksa oluşturulur.
+    /// </summary>
+    /// <remarks>
+    /// Neden dosya yolu: LocalDB'nin "hangi veritabanları var" listesi kullanıcı ortamına göre farklı olabilir
+    /// (ör. Claude gibi paketlenmiş uygulamalardan çalışan programlar ayrı bir liste görür). Veritabanı
+    /// dosyasıyla tanımlanınca, listede olmasa bile LocalDB onu dosyasından otomatik olarak ekler.
+    /// </remarks>
+    public static string DosyaYolunuCoz(string baglantiDizesi)
+    {
+        var baglanti = new SqlConnectionStringBuilder(baglantiDizesi);
+        if (string.IsNullOrWhiteSpace(baglanti.AttachDBFilename))
+            return baglanti.ConnectionString;
+
+        var yol = Path.GetFullPath(Environment.ExpandEnvironmentVariables(baglanti.AttachDBFilename));
+        if (yol.Contains('%'))
+            throw new InvalidOperationException(
+                $"{AyarDosyasiAdi} içindeki veritabanı dosya yolu çözülemedi: {baglanti.AttachDBFilename}");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(yol)!);
+        baglanti.AttachDBFilename = yol;
+        return baglanti.ConnectionString;
     }
 
     /// <summary>Her işlem için yeni ve kısa ömürlü bir DbContext oluşturur.</summary>
