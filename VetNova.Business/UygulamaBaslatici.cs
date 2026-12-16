@@ -25,6 +25,22 @@ public static class UygulamaBaslatici
     }
 
     /// <summary>
+    /// DİKKAT: Tüm verileri siler. Demo verisini bugünün tarihine göre sıfırdan oluşturur.
+    /// Arayüz bunu yalnızca kullanıcı onay verdikten sonra çağırır (DemoYenile.bat / --demo-yenile).
+    /// </summary>
+    public static void DemoVerisiniYenile()
+    {
+        try
+        {
+            VeritabaniHazirlayici.DemoVerisiniYenile();
+        }
+        catch (Exception hata)
+        {
+            throw HataCevirici.Cevir(hata);
+        }
+    }
+
+    /// <summary>
     /// Yerel yapay zeka modelini arka planda belleğe yükler ("ısıtma"); uygulama bunu beklemeden açılır.
     /// Böylece hekimin ilk "notu düzenle" isteği de birkaç saniyede cevaplanır.
     /// Ayar eksikse veya Ollama kapalıysa sessizce geçer; hata, yapay zeka gerçekten kullanılınca gösterilir.

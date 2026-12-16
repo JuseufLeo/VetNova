@@ -5,15 +5,21 @@ namespace VetNova.UI;
 
 static class Program
 {
+    /// <summary>Demo verisini bugüne göre yenileme komutu (DemoYenile.bat bunu kullanır).</summary>
+    private const string DemoYenileKomutu = "--demo-yenile";
+
     /// <summary>Uygulamanın giriş noktası.</summary>
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
 
         // Yakalanmamış bir hata olursa program kapanmasın; kullanıcıya anlaşılır bir mesaj gösterilsin.
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => HataGoster(e.Exception);
+
+        if (args.Contains(DemoYenileKomutu, StringComparer.OrdinalIgnoreCase))
+            DemoVerisiniYenile();
 
         try
         {
@@ -30,6 +36,35 @@ static class Program
         UygulamaBaslatici.YapayZekayiArkaPlandaIsit();
 
         Application.Run(new Form1());
+    }
+
+    /// <summary>
+    /// Onay alındıktan sonra tüm verileri silip demo verisini bugüne göre yeniden oluşturur.
+    /// "Hayır" denirse hiçbir şey değişmez; her iki durumda da uygulama normal açılır.
+    /// </summary>
+    private static void DemoVerisiniYenile()
+    {
+        var cevap = MessageBox.Show(
+            "Demo verisi bugünün tarihine göre yeniden oluşturulacak.\n\n" +
+            "DİKKAT: Veritabanındaki TÜM kayıtlar (sizin eklediğiniz hastalar, muayeneler, faturalar dahil) silinecek " +
+            "ve geri alınamaz.\n\nDevam edilsin mi?",
+            "VetNova - Demo verisini yenile", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        if (cevap != DialogResult.Yes)
+            return;
+
+        try
+        {
+            Cursor.Current = Cursors.WaitCursor;
+            UygulamaBaslatici.DemoVerisiniYenile();
+            Cursor.Current = Cursors.Default;
+            MessageBox.Show($"Demo verisi {DateTime.Today:dd.MM.yyyy} tarihine göre yenilendi.", "VetNova",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception hata)
+        {
+            Cursor.Current = Cursors.Default;
+            HataGoster(hata);
+        }
     }
 
     /// <summary>
