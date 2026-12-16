@@ -77,6 +77,7 @@ static class Program
     /// </summary>
     internal static void HataGoster(Exception hata)
     {
+        HataGunlugu.Yaz(hata);
         switch (hata)
         {
             case GecersizVeriException:
