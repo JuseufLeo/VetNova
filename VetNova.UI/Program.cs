@@ -14,6 +14,10 @@ static class Program
     {
         ApplicationConfiguration.Initialize();
 
+        // DevExpress görünümü: WXI teması, vurgu rengi tasarımdaki mor.
+        DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle(DevExpress.LookAndFeel.SkinStyle.WXI);
+        DevExpress.XtraEditors.WindowsFormsSettings.SetAccentColor(Tema.Mor);
+
         // Yakalanmamış bir hata olursa program kapanmasın; kullanıcıya anlaşılır bir mesaj gösterilsin.
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => HataGoster(e.Exception);
@@ -35,7 +39,7 @@ static class Program
         // Yapay zeka modeli arka planda belleğe yüklenir; pencere bunu beklemeden açılır.
         UygulamaBaslatici.YapayZekayiArkaPlandaIsit();
 
-        Application.Run(new Form1());
+        Application.Run(new AnaPencere());
     }
 
     /// <summary>

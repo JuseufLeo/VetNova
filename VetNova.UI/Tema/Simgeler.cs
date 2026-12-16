@@ -37,6 +37,22 @@ public static class Simgeler
 
     public static SvgImage Raporlar => Cizgi("""<path d="M4 20h16"/><path d="M7.5 16.5v-5"/><path d="M12 16.5V7"/><path d="M16.5 16.5v-7.5"/>""");
 
+    /// <summary>Sarı daire içinde baş harfler (ör. "DR"); hekim avatarı ve hasta kartlarındaki "DU", "ZA" kutuları için.</summary>
+    public static Bitmap Avatar(string harfler, int boyut, Color? zemin = null)
+    {
+        var resim = new Bitmap(boyut, boyut);
+        using var g = Graphics.FromImage(resim);
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        using var firca = new SolidBrush(zemin ?? Tema.Sari);
+        g.FillEllipse(firca, 0, 0, boyut - 1, boyut - 1);
+        using var yazi = new Font("Segoe UI Semibold", boyut * 0.32f, GraphicsUnit.Pixel);
+        using var yaziRengi = new SolidBrush(Tema.KoyuMetin);
+        var ortala = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+        g.DrawString(harfler, yazi, yaziRengi, new RectangleF(0, 0, boyut, boyut), ortala);
+        return resim;
+    }
+
     private const string Beyaz = "#FFFFFF";
 
     /// <summary>İnce beyaz çizgili simge (tasarımdaki menü simgeleri gibi).</summary>
