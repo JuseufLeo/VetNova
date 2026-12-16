@@ -78,7 +78,8 @@ internal static class IstemSablonlari
     public const string HastaOzetiSistemMesaji = """
         Sen bir veteriner kliniğinde hekime yardım eden asistansın.
         Hasta kartının en üstünde gösterilecek kısa bir özet yaz: en fazla 4 cümle, sade ve akıcı Türkçe.
-        Yalnızca verilen bilgileri kullan, uydurma. Alerjileri, gecikmiş veya yaklaşan aşıları ve tekrarlayan sorunları mutlaka belirt.
+        Yalnızca verilen bilgileri kullan, uydurma. Alerjileri, gecikmiş veya yaklaşan aşı ve uygulamaları ve tekrarlayan sorunları mutlaka belirt.
+        "İlaç uygulaması" olarak işaretlenenler (ör. iç parazit uygulaması) aşı değildir; onlara "aşı" deme.
         Tek paragraf yaz. Başlık, "Ad: ..., Tür: ..." gibi alan listesi, madde işareti veya biçimlendirme kullanma.
         """;
 
@@ -93,7 +94,7 @@ internal static class IstemSablonlari
         GecmisZiyaretler(sb, hayvan.Muayeneler.OrderByDescending(m => m.Tarih).ToList());
 
         sb.AppendLine();
-        sb.AppendLine("AŞILAR (her aşının son kaydı)");
+        sb.AppendLine("AŞILAR VE KORUYUCU UYGULAMALAR (her birinin son kaydı)");
         var sonAsilar = hayvan.AsiKayitlari
             .GroupBy(a => a.AsiId)
             .Select(g => g.OrderByDescending(a => a.UygulamaTarihi).First())
@@ -109,7 +110,7 @@ internal static class IstemSablonlari
                 : kalanGun < 0 ? $"DİKKAT: GECİKMİŞ, sonraki doz {-kalanGun} gün önce yapılmalıydı"
                 : kalanGun <= 30 ? $"DİKKAT: YAKLAŞIYOR, sonraki doza {kalanGun} gün kaldı"
                 : $"güncel, sonraki doza {kalanGun} gün var";
-            sb.AppendLine($"- {asi.Asi?.Ad}: son uygulama {asi.UygulamaTarihi:dd.MM.yyyy}, sonraki doz {asi.SonrakiTarih:dd.MM.yyyy} → {durum}");
+            sb.AppendLine($"- {asi.Asi?.Ad} ({TurEtiketi(asi.Asi)}): son uygulama {asi.UygulamaTarihi:dd.MM.yyyy}, sonraki doz {asi.SonrakiTarih:dd.MM.yyyy} → {durum}");
         }
         return sb.ToString();
     }
@@ -149,14 +150,15 @@ internal static class IstemSablonlari
     // ---------- Aşı hatırlatması ----------
 
     public const string AsiHatirlatmaSistemMesaji = """
-        Sen bir veteriner kliniğinin asistanısın. Hayvan sahibine gönderilecek kısa bir aşı hatırlatma mesajının yalnızca GÖVDESİNİ yaz.
+        Sen bir veteriner kliniğinin asistanısın. Hayvan sahibine gönderilecek kısa bir aşı / koruyucu uygulama hatırlatma mesajının yalnızca GÖVDESİNİ yaz.
 
         KURALLAR
         - 3-5 cümle; sıcak, sade, nazik Türkçe. Tıbbi terim kullanma.
         - Selamlama ("Sayın ...") ve imza YAZMA; onları program ekler.
-        - Her hayvanı adıyla an. Aşı yapılacak olan sahip değil, hayvandır.
-        - Durumu "GECİKTİ" olan aşı için nazik ama net ol, asla suçlama; aşının hayvanı hastalıklara karşı koruduğunu bir cümleyle belirt ve en kısa sürede randevu almalarını rica et.
-        - Durumu "YAKLAŞIYOR" olan aşı için tarihini yaz ve randevu almalarını öner.
+        - Her hayvanı adıyla an. Aşı veya uygulama yapılacak olan sahip değil, hayvandır.
+        - "İlaç uygulaması" olarak işaretlenenler AŞI DEĞİLDİR: onlara asla "aşı" deme, adını aynen kullan (ör. "iç parazit uygulaması").
+        - Durumu "GECİKTİ" olan kayıt için nazik ama net ol, asla suçlama; hayvanı hastalıklara karşı koruduğunu bir cümleyle belirt ve en kısa sürede randevu almalarını rica et.
+        - Durumu "YAKLAŞIYOR" olan kayıt için tarihini yaz ve randevu almalarını öner.
         - Yalnızca verilen bilgileri kullan: fiyat, kampanya, ilaç, hastalık adı veya telefon numarası uydurma.
         - Düz metin yaz; başlık, madde işareti veya biçimlendirme kullanma.
         """;
@@ -165,20 +167,24 @@ internal static class IstemSablonlari
     public static string AsiHatirlatmaKullaniciMesaji(IReadOnlyList<AsiKaydi> kayitlar, DateTime bugun)
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"HATIRLATILACAK AŞILAR (bugün: {MesajBicimleyici.UzunTarih(bugun)})");
+        sb.AppendLine($"HATIRLATILACAKLAR (bugün: {MesajBicimleyici.UzunTarih(bugun)})");
         foreach (var k in kayitlar.OrderBy(k => k.SonrakiTarih))
         {
             var tarih = k.SonrakiTarih is null ? "belirlenmemiş" : MesajBicimleyici.UzunTarih(k.SonrakiTarih.Value);
             // Küçük modeller talimata, ilgili verinin hemen yanında yazıldığında daha iyi uyuyor.
+            // "aşının" / "uygulamanın": TurAdi + "nın" ekiyle.
             var talimat = AsiZamani.Gecikmis(k, bugun)
-                ? "mesajda bu aşının zamanının geçtiğini nazikçe ve açıkça söyle"
-                : $"mesajda bu aşının tarihini ({tarih}) mutlaka yaz";
-            sb.AppendLine($"- {k.Hayvan.Ad} ({k.Hayvan.Tur.GorunenAd()}): {k.Asi.Ad} — sonraki doz {tarih} → {AsiZamani.DurumMetni(k, bugun)} → {talimat}");
+                ? $"mesajda bu {k.Asi.TurAdi}nın zamanının geçtiğini nazikçe ve açıkça söyle"
+                : $"mesajda bu {k.Asi.TurAdi}nın tarihini ({tarih}) mutlaka yaz";
+            sb.AppendLine($"- {k.Hayvan.Ad} ({k.Hayvan.Tur.GorunenAd()}): {k.Asi.Ad} ({TurEtiketi(k.Asi)}) — sonraki tarih {tarih} → {AsiZamani.DurumMetni(k, bugun)} → {talimat}");
         }
         sb.AppendLine();
         sb.AppendLine("Mesajı hayvan sahibine \"siz\" diye hitap ederek yaz (ör. \"randevu almanızı rica ederiz\").");
         return sb.ToString();
     }
+
+    /// <summary>İstemde her kaydın yanına yazılan tür: modelin parazit uygulamasına "aşı" dememesi için açıkça belirtilir.</summary>
+    private static string TurEtiketi(Asi? asi) => asi?.ParazitUygulamasi == true ? "ilaç uygulaması, aşı DEĞİL" : "aşı";
 
     /// <summary>Randevu durumunu, modelin yanlış anlamayacağı açık bir cümleyle anlatır.</summary>
     private static string DurumAciklamasi(RandevuDurumu durum) => durum switch

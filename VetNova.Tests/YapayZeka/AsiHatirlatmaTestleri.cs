@@ -8,7 +8,7 @@ public class AsiHatirlatmaTestleri
 {
     private static readonly DateTime Bugun = DateTime.Today;
 
-    /// <summary>Zeynep Arslan'ın kedisi Mia: karma aşısı 7 gün gecikmiş, iç parazit 8 gün sonra.</summary>
+    /// <summary>Zeynep Arslan'ın kedisi Mia: karma aşısı 7 gün gecikmiş, iç parazit uygulaması 8 gün sonra.</summary>
     private static List<AsiKaydi> MianinAsilari()
     {
         var sahip = new Sahip { Id = 7, AdSoyad = "Zeynep Arslan", Telefon = "0555 000 20 02", Eposta = "zeynep.arslan@example.com", Adres = "Menekşe Cad. No: 12/3" };
@@ -16,7 +16,7 @@ public class AsiHatirlatmaTestleri
         return
         [
             new AsiKaydi { Hayvan = mia, Asi = new Asi { Ad = "Karma aşı (kedi)" }, UygulamaTarihi = Bugun.AddDays(-372), SonrakiTarih = Bugun.AddDays(-7) },
-            new AsiKaydi { Hayvan = mia, Asi = new Asi { Ad = "İç parazit" }, UygulamaTarihi = Bugun.AddDays(-82), SonrakiTarih = Bugun.AddDays(8) },
+            new AsiKaydi { Hayvan = mia, Asi = new Asi { Ad = "İç parazit uygulaması", ParazitUygulamasi = true }, UygulamaTarihi = Bugun.AddDays(-82), SonrakiTarih = Bugun.AddDays(8) },
         ];
     }
 
@@ -42,6 +42,30 @@ public class AsiHatirlatmaTestleri
         Assert.Contains("Mia (Kedi): Karma aşı (kedi)", yz.SonKullaniciMesaji);
         Assert.Contains("GECİKTİ (7 gün geçti)", yz.SonKullaniciMesaji);
         Assert.Contains("YAKLAŞIYOR (8 gün kaldı)", yz.SonKullaniciMesaji);
+    }
+
+    [Fact]
+    public async Task Parazit_uygulamasi_istemde_asi_degil_diye_isaretlenir()
+    {
+        var yz = new SahteYapayZeka("...");
+
+        await yz.AsiHatirlatmasiAsync(MianinAsilari(), Bugun);
+
+        Assert.Contains("İç parazit uygulaması (ilaç uygulaması, aşı DEĞİL)", yz.SonKullaniciMesaji);
+        Assert.Contains("bu uygulamanın tarihini", yz.SonKullaniciMesaji);
+        Assert.Contains("Karma aşı (kedi) (aşı)", yz.SonKullaniciMesaji);
+    }
+
+    [Fact]
+    public async Task Model_parazit_uygulamasina_asi_derse_metin_duzeltilir()
+    {
+        var yz = new SahteYapayZeka("Mia'nın iç parazit aşısının tarihi 9 Aralık. İç parazit uygulaması aşısı için randevu alabilirsiniz.");
+
+        var mesaj = await yz.AsiHatirlatmasiAsync(MianinAsilari(), Bugun);
+
+        Assert.DoesNotContain("parazit aşı", mesaj);
+        Assert.DoesNotContain("uygulaması aşısı", mesaj);
+        Assert.Contains("Mia'nın iç parazit uygulamasının tarihi", mesaj);
     }
 
     [Fact]
@@ -83,7 +107,7 @@ public class AsiHatirlatmaTestleri
 
         Assert.StartsWith("Sayın Zeynep Arslan,", mesaj);
         Assert.Contains("zamanı geçmiş aşı: Mia – Karma aşı (kedi)", mesaj);
-        Assert.Contains("Zamanı yaklaşan aşı: Mia – İç parazit", mesaj);
+        Assert.Contains("Zamanı yaklaşan uygulama: Mia – İç parazit uygulaması", mesaj);
         Assert.EndsWith("VetNova Veteriner Kliniği", mesaj);
     }
 }
@@ -118,7 +142,7 @@ public class AsiHatirlatmaServisiTestleri : VeritabaniTestiTemeli
         var idler = new List<int>
         {
             asilar.AsiUygula(h1.Id, AsiId("Kuduz"), DrAhmet, DateTime.Today.AddDays(-400)).Id,      // 35 gün gecikmiş
-            asilar.AsiUygula(h1.Id, AsiId("İç parazit"), DrAhmet, DateTime.Today.AddDays(-80)).Id,  // 10 gün kaldı
+            asilar.AsiUygula(h1.Id, AsiId("İç parazit uygulaması"), DrAhmet, DateTime.Today.AddDays(-80)).Id,  // 10 gün kaldı
             asilar.AsiUygula(h2.Id, AsiId("Kuduz"), DrAhmet, DateTime.Today.AddDays(-350)).Id,      // 15 gün kaldı
         };
         return (sahip.Id, h1.Id, h2.Id, idler);

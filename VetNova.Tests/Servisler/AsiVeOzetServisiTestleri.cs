@@ -16,7 +16,7 @@ public class AsiVeOzetServisiTestleri : VeritabaniTestiTemeli
     [Fact]
     public void Asi_uygulaninca_sonraki_tarih_otomatik_hesaplanir()
     {
-        var kayit = _asilar.AsiUygula(HayvanId("Pamuk"), AsiId("İç parazit"), DrElif, DateTime.Today);
+        var kayit = _asilar.AsiUygula(HayvanId("Pamuk"), AsiId("İç parazit uygulaması"), DrElif, DateTime.Today);
 
         Assert.Equal(DateTime.Today.AddDays(90), kayit.SonrakiTarih);
     }

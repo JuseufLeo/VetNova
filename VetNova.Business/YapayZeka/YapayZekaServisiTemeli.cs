@@ -58,7 +58,7 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
             IstemSablonlari.HastaOzetiSistemMesaji,
             IstemSablonlari.HastaOzetiKullaniciMesaji(hastaKarti, DateTime.Today),
             jsonIste: false, iptal).ConfigureAwait(false);
-        return CevapCozucu.DuzMetin(cevap);
+        return MesajBicimleyici.ParazitIfadesiniDuzelt(CevapCozucu.DuzMetin(cevap));
     }
 
     public async Task<string> GunOzetiAsync(PanoOzeti pano, CancellationToken iptal = default)
@@ -67,7 +67,7 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
             IstemSablonlari.GunOzetiSistemMesaji,
             IstemSablonlari.GunOzetiKullaniciMesaji(pano, DateTime.Today),
             jsonIste: false, iptal).ConfigureAwait(false);
-        return CevapCozucu.DuzMetin(cevap);
+        return MesajBicimleyici.ParazitIfadesiniDuzelt(CevapCozucu.DuzMetin(cevap));
     }
 
     public async Task<string> AsiHatirlatmasiAsync(IReadOnlyList<AsiKaydi> kayitlar, DateTime bugun, CancellationToken iptal = default)
@@ -84,7 +84,8 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
             IstemSablonlari.AsiHatirlatmaKullaniciMesaji(kayitlar, bugun),
             jsonIste: false, iptal).ConfigureAwait(false);
 
-        return MesajBicimleyici.Tamamla(CevapCozucu.DuzMetin(cevap), kayitlar[0].Hayvan.Sahip?.AdSoyad, MesajBicimleyici.KlinikImzasi);
+        var govde = MesajBicimleyici.ParazitIfadesiniDuzelt(CevapCozucu.DuzMetin(cevap));
+        return MesajBicimleyici.Tamamla(govde, kayitlar[0].Hayvan.Sahip?.AdSoyad, MesajBicimleyici.KlinikImzasi);
     }
 
     /// <summary>İsteği gönderir; ağ, süre aşımı ve okuma hatalarını anlaşılır Türkçe mesaja çevirir.</summary>

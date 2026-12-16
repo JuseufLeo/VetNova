@@ -40,6 +40,17 @@ internal static class MesajBicimleyici
         return $"{selamlama}\n\n{metin}\n\nSağlıklı günler dileriz,\n{imza}";
     }
 
+    // "iç parazit aşısı", "parazit uygulaması aşısının" gibi yanlış ifadeler (parazit uygulaması aşı değildir).
+    private static readonly Regex ParazitAsiIfadesi =
+        new(@"parazit(?:\s+uygulaması)?\s+aşı(sı)?(nın|nı|na|nda)?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// Model talimata rağmen parazit uygulamasına "aşı" derse düzeltir; Türkçe ek korunur:
+    /// "parazit aşısının" → "parazit uygulamasının", "parazit aşısı" → "parazit uygulaması".
+    /// </summary>
+    public static string ParazitIfadesiniDuzelt(string metin)
+        => ParazitAsiIfadesi.Replace(metin, m => "parazit uygulaması" + m.Groups[2].Value); // "uygulaması" + "nın" = "uygulamasının"
+
     /// <summary>"9 Aralık 2026" biçiminde tarih (sahip mesajlarında okunaklı olsun diye).</summary>
     public static string UzunTarih(DateTime tarih) => tarih.ToString("d MMMM yyyy", Turkce);
 }
