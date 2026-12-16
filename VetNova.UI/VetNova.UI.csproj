@@ -17,5 +17,9 @@
   <ItemGroup>
     <None Include="appsettings.Local.json" Condition="Exists('appsettings.Local.json')" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win" Version="26.1.7" />
+    <PackageReference Include="DevExpress.Win.Navigation" Version="26.1.7" />
+  </ItemGroup>
 
 </Project>
