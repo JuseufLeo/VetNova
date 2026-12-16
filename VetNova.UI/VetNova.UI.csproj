@@ -11,6 +11,8 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Program dosyasının ve masaüstü kısayolunun simgesi: mor kalp içinde stetoskop. -->
+    <ApplicationIcon>vetnova.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- Yerel ayar dosyası varsa programın çalıştığı klasöre kopyalanır. Dosya GitHub'a yüklenmez (.gitignore). -->
