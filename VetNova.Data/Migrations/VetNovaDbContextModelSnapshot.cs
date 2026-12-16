@@ -53,6 +53,9 @@ namespace VetNova.Data.Migrations
                     b.Property<DateTime>("OlusturmaTarihi")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("ParazitUygulamasi")
+                        .HasColumnType("bit");
+
                     b.Property<int>("TekrarGun")
                         .HasColumnType("int");
 

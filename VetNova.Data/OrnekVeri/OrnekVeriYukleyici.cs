@@ -63,7 +63,7 @@ public static class OrnekVeriYukleyici
         var karmaKedi = new Asi { Ad = "Karma aşı (kedi)", TekrarGun = 365 };
         var losemi = new Asi { Ad = "Lösemi (FeLV)", TekrarGun = 365 };
         var bronsin = new Asi { Ad = "Bronşin (KC)", TekrarGun = 180 };
-        var icParazit = new Asi { Ad = "İç parazit", TekrarGun = 90 };
+        var icParazit = new Asi { Ad = "İç parazit uygulaması", TekrarGun = 90, ParazitUygulamasi = true }; // Aşı değil, ilaç uygulaması
         var rhd = new Asi { Ad = "RHD (tavşan)", TekrarGun = 365 };
 
         // ---------- Geçmiş randevular ve muayeneler ----------

@@ -1,6 +1,9 @@
 namespace VetNova.Entities;
 
-/// <summary>Aşı tanımı (ör. Kuduz, 365 günde bir tekrarlanır).</summary>
+/// <summary>
+/// Düzenli tekrarlanan koruyucu uygulama tanımı: aşı (ör. Kuduz, 365 günde bir) ya da
+/// aşı olmayan ilaç uygulaması (ör. İç parazit uygulaması, 90 günde bir).
+/// </summary>
 public class Asi : BaseEntity
 {
     private string _ad = string.Empty;
@@ -18,6 +21,14 @@ public class Asi : BaseEntity
         get => _tekrarGun;
         set => _tekrarGun = Dogrula.EnAz(value, 1, "Tekrar süresi (gün)");
     }
+
+    /// <summary>
+    /// true: aşı değil, ilaç uygulaması (iç/dış parazit gibi). Mesajlarda "aşı" yerine "uygulama" denir.
+    /// </summary>
+    public bool ParazitUygulamasi { get; set; }
+
+    /// <summary>Mesajlarda kullanılacak tür adı: "aşı" ya da "uygulama".</summary>
+    public string TurAdi => ParazitUygulamasi ? "uygulama" : "aşı";
 
     public List<AsiKaydi> AsiKayitlari { get; set; } = new();
 
