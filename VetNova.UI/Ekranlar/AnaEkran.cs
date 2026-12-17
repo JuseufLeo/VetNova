@@ -114,7 +114,11 @@ public class AnaEkran : EkranTemeli
 
         _yeniRandevu.Anchor = AnchorStyles.Right | AnchorStyles.Top; // Sabit boyut, başlıkla aynı hizada
         _yeniRandevu.Margin = new Padding(0, 2, 0, 0);
-        _yeniRandevu.Click += async (_, _) => await GitAsync(EkranTuru.Takvim);
+        _yeniRandevu.Click += async (_, _) =>
+        {
+            if (FindForm() is AnaPencere pencere)
+                await pencere.RandevuVerAsync();
+        };
 
         satir.Controls.Add(yazilar, 0, 0);
         satir.Controls.Add(_arama, 1, 0);

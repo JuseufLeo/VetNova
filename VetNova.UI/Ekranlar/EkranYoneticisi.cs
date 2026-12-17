@@ -30,6 +30,9 @@ public class EkranYoneticisi
 
     public EkranTuru? Gecerli { get; private set; }
 
+    /// <summary>Daha önce açılmış bir ekran (açılmadıysa null).</summary>
+    public EkranTemeli? Getir(EkranTuru tur) => _acilanlar.GetValueOrDefault(tur);
+
     /// <summary>Ekran değiştiğinde (ör. pencere başlığını güncellemek için).</summary>
     public event Action<EkranTemeli>? EkranDegisti;
 

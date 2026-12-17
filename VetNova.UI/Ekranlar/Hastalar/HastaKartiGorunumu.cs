@@ -147,7 +147,11 @@ public class HastaKartiGorunumu : XtraUserControl
         }
         _sil.Click += async (_, _) => await HayvaniSilAsync();
         _duzenle.Click += async (_, _) => await HayvaniDuzenleAsync();
-        _randevuVer.Click += async (_, _) => await GitAsync(EkranTuru.Takvim);
+        _randevuVer.Click += async (_, _) =>
+        {
+            if (FindForm() is AnaPencere pencere)
+                await pencere.RandevuVerAsync(HayvanId); // Takvimde form bu hasta seçili açılır
+        };
         _muayeneBaslat.Click += async (_, _) => await GitAsync(EkranTuru.Muayene);
 
         satir.Controls.Add(_geri, 0, 0);
