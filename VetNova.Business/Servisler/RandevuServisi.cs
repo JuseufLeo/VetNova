@@ -55,6 +55,60 @@ public class RandevuServisi : BaseServis<Randevu>
 
     public void IptalEt(int randevuId) => DurumDegistir(randevuId, RandevuDurumu.Iptal);
 
+    /// <summary>
+    /// Randevuyu başka bir saate (ve istenirse başka bir hekime) taşır; takvimde sürükle-bırak bunu kullanır.
+    /// Geçmişe taşıma ve çakışma kuralları normal güncellemedeki gibi kontrol edilir.
+    /// </summary>
+    public void Tasi(int randevuId, DateTime yeniTarih, int sureDakika, int? veterinerId = null)
+    {
+        var randevu = Getir(randevuId);
+        if (randevu.Durum is not (RandevuDurumu.Bekliyor or RandevuDurumu.Geldi))
+            throw new GecersizVeriException("Tarih", $"\"{randevu.Durum.GorunenAd()}\" durumundaki randevu taşınamaz.");
+
+        randevu.Tarih = yeniTarih;
+        randevu.SureDakika = sureDakika;
+        if (veterinerId is not null)
+            randevu.VeterinerId = veterinerId.Value;
+        Guncelle(randevu);
+    }
+
+    /// <summary>Haftanın pazartesi günü (takvim haftası Pazartesi başlar).</summary>
+    public static DateTime HaftaBasi(DateTime gun)
+        => gun.Date.AddDays(-(((int)gun.DayOfWeek + 6) % 7));
+
+    /// <summary>
+    /// Takvimdeki "Öneri" kartının metni (kural tabanlı, bkz. TakvimOneriKurali). Aşısı gecikmiş ya da 14 gün içinde
+    /// yaklaşan hastalardan ileri tarihli aşı randevusu olanlar listeye girmez.
+    /// </summary>
+    public string TakvimOnerisi(DateTime haftaBasi, DateTime? simdi = null)
+    {
+        var an = simdi ?? DateTime.Now;
+        var asilar = new AsiServisi(ContextFabrikasi);
+        var asiKayitlari = asilar.Gecikmisler(an.Date).Concat(asilar.Yaklasanlar(14, an.Date)).ToList();
+
+        return Calistir(db =>
+        {
+            var randevusuOlanlar = db.Randevular.AsNoTracking()
+                .Where(r => r.Tur == RandevuTuru.Asi && r.Tarih >= an
+                         && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Geldi))
+                .Select(r => r.HayvanId)
+                .ToHashSet();
+
+            var bekleyenler = asiKayitlari
+                .Where(a => !randevusuOlanlar.Contains(a.HayvanId))
+                .DistinctBy(a => a.HayvanId)
+                .Select(a => a.Hayvan.Ad)
+                .ToList();
+
+            var haftaSonu = haftaBasi.AddDays(7);
+            var randevular = db.Randevular.AsNoTracking()
+                .Where(r => r.Tarih >= haftaBasi && r.Tarih < haftaSonu)
+                .ToList();
+
+            return TakvimOneriKurali.OneriYaz(randevular, bekleyenler, haftaBasi, an);
+        });
+    }
+
     protected override void KaydetmedenOnceKontrol(VetNovaDbContext db, Randevu randevu, Randevu? mevcut)
     {
         if (!db.Hayvanlar.Any(h => h.Id == randevu.HayvanId))
@@ -76,6 +130,15 @@ public class RandevuServisi : BaseServis<Randevu>
             if (mevcut.Durum is RandevuDurumu.Tamamlandi or RandevuDurumu.Iptal)
                 throw new GecersizVeriException("Tamamlanmış veya iptal edilmiş randevu değiştirilemez.");
             RandevuDurumKurallari.GecisiKontrolEt(mevcut.Durum, randevu.Durum);
+
+            // Saat değiştirilirse (formdan ya da takvimde sürükleyerek) yeni saat geçmişte olamaz.
+            if (randevu.Tarih != mevcut.Tarih)
+            {
+                if (mevcut.Durum == RandevuDurumu.Muayenede)
+                    throw new GecersizVeriException("Tarih", "Muayenesi süren randevunun saati değiştirilemez.");
+                if (randevu.Tarih < DateTime.Now.AddMinutes(-5))
+                    throw new GecersizVeriException("Tarih", "Randevu geçmiş bir saate alınamaz.");
+            }
         }
 
         if (randevu.Durum != RandevuDurumu.Iptal)

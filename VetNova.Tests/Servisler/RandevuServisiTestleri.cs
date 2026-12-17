@@ -103,4 +103,52 @@ public class RandevuServisiTestleri : VeritabaniTestiTemeli
         Assert.Equal(akis.OrderBy(r => r.Tarih).Select(r => r.Id), akis.Select(r => r.Id));
         Assert.All(akis, r => Assert.Equal(DateTime.Today, r.Tarih.Date));
     }
+
+    [Fact]
+    public void Randevu_baska_saate_tasinabilir()
+    {
+        var randevu = RandevuVer("Duman", DrAhmet, GunSonra(46, 10));
+
+        _randevular.Tasi(randevu.Id, GunSonra(46, 15), 45);
+
+        var tasinan = _randevular.Getir(randevu.Id);
+        Assert.Equal(GunSonra(46, 15), tasinan.Tarih);
+        Assert.Equal(45, tasinan.SureDakika);
+    }
+
+    [Fact]
+    public void Randevu_gecmise_ya_da_dolu_saate_tasinamaz()
+    {
+        RandevuVer("Mia", DrAhmet, GunSonra(47, 11));
+        var randevu = RandevuVer("Duman", DrAhmet, GunSonra(47, 10));
+
+        var gecmis = Assert.Throws<GecersizVeriException>(() => _randevular.Tasi(randevu.Id, DateTime.Now.AddDays(-1), 30));
+        Assert.Equal("Tarih", gecmis.AlanAdi);
+        Assert.Throws<GecersizVeriException>(() => _randevular.Tasi(randevu.Id, GunSonra(47, 11, 15), 30));
+        Assert.Equal(GunSonra(47, 10), _randevular.Getir(randevu.Id).Tarih);
+    }
+
+    [Fact]
+    public void Iptal_edilmis_randevu_tasinamaz()
+    {
+        var randevu = RandevuVer("Limon", DrElif, GunSonra(48, 10));
+        _randevular.IptalEt(randevu.Id);
+
+        Assert.Throws<GecersizVeriException>(() => _randevular.Tasi(randevu.Id, GunSonra(48, 12), 30));
+    }
+
+    [Fact]
+    public void Hafta_basi_pazartesidir()
+    {
+        Assert.Equal(new DateTime(2026, 12, 14), RandevuServisi.HaftaBasi(new DateTime(2026, 12, 17, 15, 0, 0)));
+        Assert.Equal(new DateTime(2026, 12, 14), RandevuServisi.HaftaBasi(new DateTime(2026, 12, 20)));
+        Assert.Equal(new DateTime(2026, 12, 14), RandevuServisi.HaftaBasi(new DateTime(2026, 12, 14)));
+    }
+
+    [Fact]
+    public void Takvim_onerisi_ornek_veriyle_bir_metin_uretir()
+    {
+        var metin = _randevular.TakvimOnerisi(RandevuServisi.HaftaBasi(DateTime.Today));
+        Assert.False(string.IsNullOrWhiteSpace(metin));
+    }
 }
