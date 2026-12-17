@@ -80,7 +80,7 @@ public class RandevuServisi : BaseServis<Randevu>
     /// Takvimdeki "Öneri" kartının metni (kural tabanlı, bkz. TakvimOneriKurali). Aşısı gecikmiş ya da 14 gün içinde
     /// yaklaşan hastalardan ileri tarihli aşı randevusu olanlar listeye girmez.
     /// </summary>
-    public string TakvimOnerisi(DateTime haftaBasi, DateTime? simdi = null)
+    public TakvimOnerisi TakvimOnerisi(DateTime haftaBasi, DateTime? simdi = null)
     {
         var an = simdi ?? DateTime.Now;
         var asilar = new AsiServisi(ContextFabrikasi);
@@ -105,7 +105,8 @@ public class RandevuServisi : BaseServis<Randevu>
                 .Where(r => r.Tarih >= haftaBasi && r.Tarih < haftaSonu)
                 .ToList();
 
-            return TakvimOneriKurali.OneriYaz(randevular, bekleyenler, haftaBasi, an);
+            return new TakvimOnerisi(TakvimOneriKurali.OneriYaz(randevular, bekleyenler, haftaBasi, an),
+                                     TakvimOneriKurali.BosSaatler(randevular, haftaBasi, an));
         });
     }
 

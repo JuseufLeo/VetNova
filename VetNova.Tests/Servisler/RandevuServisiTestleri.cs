@@ -148,7 +148,7 @@ public class RandevuServisiTestleri : VeritabaniTestiTemeli
     [Fact]
     public void Takvim_onerisi_ornek_veriyle_bir_metin_uretir()
     {
-        var metin = _randevular.TakvimOnerisi(RandevuServisi.HaftaBasi(DateTime.Today));
-        Assert.False(string.IsNullOrWhiteSpace(metin));
+        var oneri = _randevular.TakvimOnerisi(RandevuServisi.HaftaBasi(DateTime.Today));
+        Assert.False(string.IsNullOrWhiteSpace(oneri.Metin));
     }
 }

@@ -44,6 +44,7 @@ public class TakvimEkrani : EkranTemeli
     private readonly Dictionary<int, CheckEdit> _hekimKutulari = new();
     private readonly TurAciklamasi _turAciklamasi = new() { Dock = DockStyle.Fill };
     private readonly LabelControl _oneriMetni = Etiket("Öneri hazırlanıyor…", 10f, FontStyle.Regular, Color.White);
+    private readonly FlowLayoutPanel _bosSaatler = new() { FlowDirection = FlowDirection.LeftToRight, WrapContents = true };
 
     private readonly TableLayoutPanel _kok = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Tema.Zemin };
     private bool _yukleniyor;
@@ -155,9 +156,26 @@ public class TakvimEkrani : EkranTemeli
         _ayTakvimi.SchedulerControl = _takvim;
         _ayTakvimi.Dock = DockStyle.Fill;
         _ayTakvimi.FirstDayOfWeek = DayOfWeek.Monday;
+        // Hazır 2 harfli kısaltmalarda Pazartesi "PZ", Pazar "PA" görünüyor ve hafta Pazar'dan başlıyormuş gibi
+        // okunuyor. Büyük takvimdeki gibi "Pzt, Sal, Çar..." yazılır.
+        _ayTakvimi.CustomWeekDayAbbreviation += (_, e) => e.Value = GunKisaltmasi(e.Day) ?? e.Value;
         _ayTakvimi.ShowWeekNumbers = false;
         _ayTakvimi.ShowTodayButton = false;
         _ayTakvimi.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+    }
+
+    private static readonly string[] Kisaltmalar = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
+
+    /// <summary>Gün adını (İngilizce ya da Türkçe gelebilir) üç harfli Türkçe kısaltmaya çevirir.</summary>
+    private static string? GunKisaltmasi(string? gun)
+    {
+        if (string.IsNullOrWhiteSpace(gun))
+            return null;
+        if (Enum.TryParse<DayOfWeek>(gun, ignoreCase: true, out var ingilizce))
+            return Kisaltmalar[(int)ingilizce];
+        var adlar = Turkce.DateTimeFormat.DayNames;
+        int i = Array.FindIndex(adlar, a => string.Equals(a, gun, StringComparison.CurrentCultureIgnoreCase));
+        return i >= 0 ? Kisaltmalar[i] : null;
     }
 
     private async Task VeriyiYukleAsync()
@@ -196,7 +214,8 @@ public class TakvimEkrani : EkranTemeli
         var haftaBasi = RandevuServisi.HaftaBasi(_takvim.ActiveViewType == SchedulerViewType.Month ? DateTime.Today : _takvim.Start);
         var (randevular, oneri) = await Task.Run(() => (_servis.Aralik(bas, son), _servis.TakvimOnerisi(haftaBasi)));
         _aralikRandevulari = randevular;
-        _oneriMetni.Text = oneri;
+        _oneriMetni.Text = oneri.Metin;
+        BosSaatleriGoster(oneri.BosSaatler);
         KutulariOlustur();
         BasligiGuncelle();
     }
@@ -660,25 +679,73 @@ public class TakvimEkrani : EkranTemeli
         return kart;
     }
 
+    /// <summary>
+    /// Koyu "Öneri" kartı: tek cümlelik kural tabanlı öneri ve altında "Önerilen boş saatler" (2-3 düğme).
+    /// Bir saate tıklanınca o tarih ve saatle yeni randevu formu açılır.
+    /// </summary>
     private Control OneriKartiOlustur()
     {
-        var kart = new YuvarlakPanel(Tema.Lacivert) { Dock = DockStyle.Fill, Margin = new Padding(0), Padding = new Padding(16, 12, 14, 12) };
+        var kart = new YuvarlakPanel(Tema.Lacivert) { Dock = DockStyle.Fill, Margin = new Padding(0), Padding = new Padding(14, 10, 12, 10) };
         var baslik = Etiket("✦  Öneri", 10.5f, FontStyle.Bold, Color.White);
         baslik.Dock = DockStyle.Top;
         baslik.BackColor = Tema.Lacivert;
-        baslik.Padding = new Padding(0, 0, 0, 6);
+        baslik.Padding = new Padding(0, 0, 0, 4);
 
-        var kaydirma = new XtraScrollableControl { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Tema.Lacivert };
-        kaydirma.Appearance.BackColor = Tema.Lacivert;
-        kaydirma.Appearance.Options.UseBackColor = true;
         _oneriMetni.Dock = DockStyle.Top;
         _oneriMetni.BackColor = Tema.Lacivert;
+        _oneriMetni.Appearance.Font = new Font("Segoe UI", 9.5f);
         _oneriMetni.Appearance.ForeColor = Color.FromArgb(225, 223, 245);
-        kaydirma.Controls.Add(_oneriMetni);
+        _oneriMetni.Padding = new Padding(0, 0, 0, 8);
 
-        kart.Controls.Add(kaydirma);
+        var saatBasligi = Etiket("ÖNERİLEN BOŞ SAATLER", 8f, FontStyle.Bold, Tema.SolukBeyaz);
+        saatBasligi.Dock = DockStyle.Top;
+        saatBasligi.BackColor = Tema.Lacivert;
+        saatBasligi.Padding = new Padding(0, 0, 0, 4);
+
+        _bosSaatler.Dock = DockStyle.Fill;
+        _bosSaatler.BackColor = Tema.Lacivert;
+        _bosSaatler.Margin = new Padding(0);
+        _bosSaatler.Padding = new Padding(0);
+
+        // Dock sırası: en son eklenen en üstte durur.
+        kart.Controls.Add(_bosSaatler);
+        kart.Controls.Add(saatBasligi);
+        kart.Controls.Add(_oneriMetni);
         kart.Controls.Add(baslik);
         return kart;
+    }
+
+    /// <summary>Boş saat düğmelerini yeniler ("Cum 14:00"). Boş saat yoksa kısa bir not gösterilir.</summary>
+    private void BosSaatleriGoster(IReadOnlyList<DateTime> saatler)
+    {
+        _bosSaatler.SuspendLayout();
+        foreach (Control eski in _bosSaatler.Controls)
+            eski.Dispose();
+        _bosSaatler.Controls.Clear();
+        foreach (var saat in saatler)
+        {
+            var dugme = new SimpleButton
+            {
+                Text = saat.ToString("ddd HH:mm", Turkce),
+                Width = 66, Height = 28, Margin = new Padding(0, 0, 6, 6), Cursor = Cursors.Hand,
+                ToolTip = $"{saat.ToString("d MMMM dddd, HH:mm", Turkce)} için yeni randevu",
+            };
+            dugme.Appearance.BackColor = Color.FromArgb(52, 46, 99);
+            dugme.Appearance.ForeColor = Color.White;
+            dugme.Appearance.Font = new Font("Segoe UI Semibold", 9f);
+            dugme.Appearance.Options.UseBackColor = true;
+            dugme.Appearance.Options.UseForeColor = true;
+            dugme.Appearance.Options.UseFont = true;
+            dugme.Click += async (_, _) => await YeniRandevuAsync(baslangic: saat);
+            _bosSaatler.Controls.Add(dugme);
+        }
+        if (saatler.Count == 0)
+        {
+            var yok = Etiket("Bu hafta boş saat kalmadı.", 9f, FontStyle.Regular, Tema.SolukBeyaz, tekSatir: true);
+            yok.BackColor = Tema.Lacivert;
+            _bosSaatler.Controls.Add(yok);
+        }
+        _bosSaatler.ResumeLayout();
     }
 
     private void HekimleriYukle()
@@ -733,9 +800,9 @@ public class TakvimEkrani : EkranTemeli
         _solSutun.RowStyles[1].Height = hekimYuksekligi;
         _solSutun.RowStyles[2].Height = 124;
 
-        // Öneri kartına en az 110 px kalmalı; kalmıyorsa ay takvimi gizlenir.
+        // Öneri kartına (metin + boş saat düğmeleri) en az 150 px kalmalı; kalmıyorsa ay takvimi gizlenir.
         int govde = Height - _kok.Padding.Vertical - (int)_kok.RowStyles[0].Height;
-        bool ayTakvimiSigar = govde - 214 - hekimYuksekligi - 124 >= 110;
+        bool ayTakvimiSigar = govde - 214 - hekimYuksekligi - 124 >= 150;
         _ayKarti.Visible = ayTakvimiSigar;
         _solSutun.RowStyles[0].Height = ayTakvimiSigar ? 214 : 0;
 
