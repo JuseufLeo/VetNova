@@ -185,6 +185,43 @@ public class HayvanVeSahipServisiTestleri : VeritabaniTestiTemeli
     }
 
     [Fact]
+    public void Sahip_listesi_hayvan_adlarini_ve_silinebilirligi_verir()
+    {
+        var liste = _sahipler.SahipListesi();
+        var zeynep = Assert.Single(liste, s => s.AdSoyad == "Zeynep Arslan");
+        Assert.Contains("Mia", zeynep.HayvanAdlari);
+        Assert.False(zeynep.Silinebilir);
+        Assert.Equal(liste.Count, _sahipler.Listele().Count);
+    }
+
+    [Theory]
+    [InlineData("zeynep", "Zeynep Arslan")]
+    [InlineData("YILDIZ", "Can Yıldız")]
+    [InlineData("000 20 02", "Zeynep Arslan")]
+    [InlineData("duman", "Can Yıldız")]
+    public void Sahip_listesinde_ad_telefon_ve_hayvan_adiyla_aranir(string aranan, string beklenen)
+        => Assert.Contains(_sahipler.SahipListesi(aranan), s => s.AdSoyad == beklenen);
+
+    [Fact]
+    public void Hayvani_olmayan_sahip_silinebilir()
+    {
+        var sahip = new Sahip { AdSoyad = "Silinecek Deneme", Telefon = "0555 999 99 99" };
+        _sahipler.Ekle(sahip);
+        var satir = Assert.Single(_sahipler.SahipListesi("Silinecek Deneme"));
+        Assert.True(satir.Silinebilir);
+
+        _sahipler.Sil(satir.Id);
+        Assert.Empty(_sahipler.SahipListesi("Silinecek Deneme"));
+    }
+
+    [Fact]
+    public void Asi_kaydi_olmayan_hayvanin_hazir_ozeti_bunu_soyler()
+    {
+        var hayvan = new Hayvan { Ad = "Deneme", Tur = HayvanTuru.Kus };
+        Assert.Contains("Aşı kaydı yok", new HastaKartiBilgileri(hayvan).HazirOzet());
+    }
+
+    [Fact]
     public void Sahip_adina_veya_telefonuna_gore_aranabilir()
     {
         Assert.Contains(_sahipler.Ara("Yıldız"), s => s.AdSoyad == "Can Yıldız");

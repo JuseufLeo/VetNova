@@ -31,6 +31,35 @@ public class SahipServisi : BaseServis<Sahip>
                 .ToList();
         });
 
+    /// <summary>
+    /// Sahipler listesi: ad, telefon, e-posta, adres veya hayvan adına göre aranır (Türkçe harf duyarlı, bellekte).
+    /// Hayvanı olmayan sahipler de listelenir; böylece hasta kartı olmayan sahipler de düzenlenip silinebilir.
+    /// </summary>
+    public List<SahipListesiSatiri> SahipListesi(string? arama = null)
+        => Calistir(db =>
+        {
+            var satirlar = db.Sahipler.AsNoTracking()
+                .Select(s => new SahipListesiSatiri
+                {
+                    Id = s.Id, AdSoyad = s.AdSoyad, Telefon = s.Telefon, Eposta = s.Eposta, Adres = s.Adres,
+                    OlusturmaTarihi = s.OlusturmaTarihi,
+                    HayvanAdlari = s.Hayvanlar.OrderBy(h => h.Ad).Select(h => h.Ad).ToList(),
+                })
+                .ToList();
+
+            var aranan = Kucult(arama);
+            if (aranan.Length > 0)
+            {
+                satirlar = satirlar.Where(s => Kucult(string.Join(" ",
+                    s.AdSoyad, s.Telefon, s.Eposta, s.Adres, string.Join(" ", s.HayvanAdlari))).Contains(aranan)).ToList();
+            }
+            return satirlar.OrderBy(s => s.AdSoyad, StringComparer.Create(Turkce, ignoreCase: true)).ToList();
+        });
+
+    private static readonly System.Globalization.CultureInfo Turkce = new("tr-TR");
+
+    private static string Kucult(string? metin) => (metin ?? string.Empty).Trim().ToLower(Turkce);
+
     protected override void KaydetmedenOnceKontrol(VetNovaDbContext db, Sahip sahip, Sahip? mevcut)
     {
         if (string.IsNullOrWhiteSpace(sahip.Telefon))
