@@ -69,6 +69,57 @@ public class HastaKartiBilgileri
         }
     }
 
+    /// <summary>
+    /// Yapay zeka çalışmadığında hasta özeti panelinde gösterilen, kayıtlardan hazırlanan kısa özet.
+    /// Örn. "4 ziyaret kaydı var; son ziyaret 42 gün önce (Akut gastrit). Alerji: Penisilin. Karma aşı (kedi): 5 gün gecikti."
+    /// </summary>
+    public string HazirOzet()
+    {
+        var cumleler = new List<string>();
+        if (ZiyaretSayisi == 0)
+        {
+            cumleler.Add("Henüz ziyaret kaydı yok.");
+        }
+        else
+        {
+            var son = Hayvan.Muayeneler.OrderByDescending(m => m.Tarih).First();
+            var tani = string.IsNullOrWhiteSpace(son.Tani) ? string.Empty : $" ({son.Tani})";
+            cumleler.Add($"{ZiyaretSayisi} ziyaret kaydı var; son ziyaret {SonZiyaretAciklamasi.ToLower(Turkce)}{tani}.");
+        }
+
+        cumleler.Add(string.IsNullOrWhiteSpace(Hayvan.Alerjiler) ? "Kayıtlı alerjisi yok." : $"Alerji: {Hayvan.Alerjiler}.");
+        cumleler.Add(AsiUyarilari.Count == 0
+            ? "Yaklaşan veya gecikmiş aşısı yok."
+            : string.Join(" ", AsiUyarilari.Select(u => u.Metin + ".")));
+        return string.Join(" ", cumleler);
+    }
+
+    /// <summary>
+    /// "2026'dan beri", "2025'ten beri", "2020'den beri": Türkçede ek, sayının okunuşunun son hecesine göre seçilir
+    /// (yirmi altı → 'dan, yirmi beş → 'ten, iki bin yirmi → 'den).
+    /// </summary>
+    public static string YildanBeri(int yil) => $"{yil}'{AyrilmaEki(yil)} beri";
+
+    private static string AyrilmaEki(int sayi)
+    {
+        // Okunan son kelime: birler basamağı, yoksa onlar, yoksa yüzler/binler ("yüz", "bin": 'den).
+        string son = (sayi % 10) switch
+        {
+            0 => ((sayi / 10) % 10) switch
+            {
+                0 => "den",                   // yüz, bin
+                1 or 3 or 9 => "dan",         // on, otuz, doksan
+                2 or 5 or 8 => "den",         // yirmi, elli, seksen
+                4 or 6 => "tan",              // kırk, altmış
+                _ => "ten",                   // yetmiş
+            },
+            1 or 2 or 7 or 8 => "den",        // bir, iki, yedi, sekiz
+            3 or 4 or 5 => "ten",             // üç, dört, beş
+            _ => "dan",                       // altı, dokuz
+        };
+        return son;
+    }
+
     private static string GunOnce(DateTime tarih, DateTime bugun)
     {
         int gun = (bugun - tarih.Date).Days;

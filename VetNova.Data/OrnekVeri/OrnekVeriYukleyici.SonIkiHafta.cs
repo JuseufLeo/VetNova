@@ -257,7 +257,9 @@ public static partial class OrnekVeriYukleyici
                 muayene.Sikayet = asi is null ? "Genel sağlık kontrolü" : "Aşı ve rutin kontrol";
                 muayene.HekimNotu = asi is null ? "genel durum iyi, kilo stabil" : $"genel durum iyi, {asi.Ad} yapıldı";
                 muayene.Tani = "Sağlıklı";
-                muayene.Tedavi = asi is null ? "Tedavi gerekmedi" : $"{asi.Ad} aşısı uygulandı";
+                // "Kuduz aşısı uygulandı" ama "Karma aşı (kedi) uygulandı" (adında zaten "aşı" geçiyor).
+                muayene.Tedavi = asi is null ? "Tedavi gerekmedi"
+                    : asi.Ad.Contains("aşı") ? $"{asi.Ad} uygulandı" : $"{asi.Ad} aşısı uygulandı";
                 muayene.Sonuc = asi is null ? "6 ay sonra tekrar kontrol." : "Bir yıl sonra tekrar.";
                 muayene.Kalemler.Add(Kalem(k.Kontrol));
                 if (asi is not null)

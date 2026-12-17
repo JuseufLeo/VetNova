@@ -158,6 +158,18 @@ public class HayvanVeSahipServisiTestleri : VeritabaniTestiTemeli
         Assert.Equal(2, bilgi.ZiyaretSayisi);
     }
 
+    [Theory]
+    [InlineData(2026, "2026'dan beri")]
+    [InlineData(2025, "2025'ten beri")]
+    [InlineData(2023, "2023'ten beri")]
+    [InlineData(2022, "2022'den beri")]
+    [InlineData(2020, "2020'den beri")]
+    [InlineData(2019, "2019'dan beri")]
+    [InlineData(2040, "2040'tan beri")]
+    [InlineData(2000, "2000'den beri")]
+    public void Yil_eki_okunusa_gore_secilir(int yil, string beklenen)
+        => Assert.Equal(beklenen, HastaKartiBilgileri.YildanBeri(yil));
+
     [Fact]
     public void Telefonu_olmayan_sahip_eklenemez()
     {
