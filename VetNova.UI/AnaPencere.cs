@@ -50,7 +50,7 @@ public class AnaPencere : XtraForm
         _ekranlar = new EkranYoneticisi(_icerik, new Dictionary<EkranTuru, Func<EkranTemeli>>
         {
             [EkranTuru.AnaEkran] = () => new AnaEkran(),
-            [EkranTuru.Hastalar] = () => new HazirlaniyorEkrani("Hastalar", "Hasta listesi ve hasta kartı burada olacak."),
+            [EkranTuru.Hastalar] = () => new HastalarEkrani(),
             [EkranTuru.Takvim] = () => new HazirlaniyorEkrani("Randevu takvimi", "Haftalık randevu takvimi burada olacak."),
             [EkranTuru.Muayene] = () => new HazirlaniyorEkrani("Muayene", "Vital değerler, hekim notu ve yapay zeka asistanı burada olacak."),
             [EkranTuru.Asilar] = () => new HazirlaniyorEkrani("Aşılar ve hatırlatmalar", "Aşısı yaklaşan hayvanlar ve sahiplerine hatırlatma mesajları burada olacak."),
