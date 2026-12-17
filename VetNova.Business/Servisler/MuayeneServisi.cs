@@ -70,6 +70,29 @@ public class MuayeneServisi : BaseServis<Muayene>
     }
 
     /// <summary>
+    /// Hasta kartındaki "Muayene başlat": hastanın bugün açık (Bekliyor / Geldi / Muayenede) bir randevusu varsa
+    /// onun muayenesi açılır; yoksa bugün açılmış, henüz bitmemiş randevusuz muayenesi; o da yoksa yeni acil muayene.
+    /// </summary>
+    public int HastaIcinAc(int hayvanId, int veterinerId)
+    {
+        var bugun = DateTime.Today;
+        var randevuId = Calistir(db => db.Randevular
+            .Where(r => r.HayvanId == hayvanId && r.Tarih >= bugun && r.Tarih < bugun.AddDays(1)
+                     && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Geldi || r.Durum == RandevuDurumu.Muayenede))
+            .OrderBy(r => r.Tarih)
+            .Select(r => (int?)r.Id)
+            .FirstOrDefault());
+        if (randevuId is not null)
+            return RandevudanAc(randevuId.Value);
+
+        var acil = Calistir(db => db.Muayeneler
+            .Where(m => m.HayvanId == hayvanId && m.RandevuId == null && m.Tarih >= bugun && m.Tani == null && m.Fatura == null)
+            .Select(m => (int?)m.Id)
+            .FirstOrDefault());
+        return acil ?? AcilMuayeneBaslat(hayvanId, veterinerId, null).Id;
+    }
+
+    /// <summary>
     /// Ekrandaki alanları (vital değerler, şikayet, hekim notu, tanı, tedavi, hekim) kaydeder.
     /// Kilo girildiyse hastanın güncel kilosu da güncellenir. Yapay zeka metinlerine dokunmaz.
     /// </summary>

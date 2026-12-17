@@ -101,23 +101,11 @@ public static class KlinikUyarilar
     {
         var uyarilar = new List<KlinikUyari>();
         var bugun = Kucult($"{muayene.Sikayet} {muayene.HekimNotu}");
-        var kavramlar = SikayetKavramlari.Keys.Where(k => KavramVarMi(bugun, k)).ToList();
-        if (kavramlar.Count == 0)
-            return uyarilar;
-
         var bacak = Bacaklar.FirstOrDefault(bugun.Contains);
 
-        var eskiler = gecmisMuayeneler
-            .Where(m => m.Id != muayene.Id && m.Tarih < muayene.Tarih && m.Tarih >= muayene.Tarih.AddDays(-gunGeriye))
-            .OrderByDescending(m => m.Tarih);
-
-        foreach (var eski in eskiler)
+        foreach (var (eski, ortak) in BenzerZiyaretler(muayene, gecmisMuayeneler, gunGeriye))
         {
             var eskiMetin = Kucult($"{eski.Sikayet} {eski.HekimNotu} {eski.Tani}");
-            var ortak = kavramlar.Where(k => KavramVarMi(eskiMetin, k)).ToList();
-            if (ortak.Count == 0)
-                continue;
-
             var ayniBacak = bacak is not null && eskiMetin.Contains(bacak) ? $" ({bacak} bacak)" : string.Empty;
             var ayrinti = string.Join(" ", new[]
             {
@@ -134,6 +122,26 @@ public static class KlinikUyarilar
             });
         }
         return uyarilar;
+    }
+
+    /// <summary>
+    /// Bugünkü şikayetle ortak kavram (kusma, topallama...) içeren son bir yıldaki ziyaretler, yeniden eskiye.
+    /// Muayene ekranındaki "Benzer şikayet" etiketli kartlar da buradan bulunur.
+    /// </summary>
+    public static List<(Muayene Ziyaret, List<string> OrtakKavramlar)> BenzerZiyaretler(
+        Muayene muayene, IEnumerable<Muayene> gecmisMuayeneler, int gunGeriye = 365)
+    {
+        var bugun = Kucult($"{muayene.Sikayet} {muayene.HekimNotu}");
+        var kavramlar = SikayetKavramlari.Keys.Where(k => KavramVarMi(bugun, k)).ToList();
+        if (kavramlar.Count == 0)
+            return new();
+
+        return gecmisMuayeneler
+            .Where(m => m.Id != muayene.Id && m.Tarih < muayene.Tarih && m.Tarih >= muayene.Tarih.AddDays(-gunGeriye))
+            .OrderByDescending(m => m.Tarih)
+            .Select(m => (Ziyaret: m, Ortak: kavramlar.Where(k => KavramVarMi(Kucult($"{m.Sikayet} {m.HekimNotu} {m.Tani}"), k)).ToList()))
+            .Where(x => x.Ortak.Count > 0)
+            .ToList();
     }
 
     private static List<string> AlerjininIlaclari(string alerji)

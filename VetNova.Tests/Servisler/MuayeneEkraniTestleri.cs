@@ -57,6 +57,17 @@ public class MuayeneEkraniTestleri : VeritabaniTestiTemeli
     }
 
     [Fact]
+    public void Hasta_icin_ac_ikinci_kez_ayni_muayeneyi_acar()
+    {
+        // Hasta kartındaki "Muayene başlat"a iki kez basılınca iki ayrı (acil) muayene oluşmamalı.
+        var ilk = _muayeneler.HastaIcinAc(HayvanId("Pamuk"), DrAhmet);
+        var ikinci = _muayeneler.HastaIcinAc(HayvanId("Pamuk"), DrAhmet);
+
+        Assert.Equal(ilk, ikinci);
+        Assert.Equal(HayvanId("Pamuk"), _muayeneler.DetayGetir(ilk).HayvanId);
+    }
+
+    [Fact]
     public void Hatali_vital_deger_anlasilir_hata_verir_ve_kaydedilmez()
     {
         var acik = _muayeneler.AcilMuayeneBaslat(HayvanId("Pamuk"), DrElif, "Kontrol");
