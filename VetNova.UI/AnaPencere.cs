@@ -1,20 +1,35 @@
 using DevExpress.Utils;
-using DevExpress.XtraBars.FluentDesignSystem;
+using DevExpress.XtraEditors;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.Utils.Svg;
+using VetNova.Business;
 
 namespace VetNova.UI;
 
 /// <summary>
-/// Uygulamanın tek ana penceresi ("B" tasarımı): solda simge modunda koyu menü, sağda seçilen ekran.
-/// Ekranlar EkranYoneticisi ile değiştirilir; pencere ekranların içini bilmez, yalnızca EkranTemeli'ni tanır.
+/// Uygulamanın tek ana penceresi ("B" tasarımı): koyu lacivert başlık, solda simgelerden oluşan koyu menü,
+/// sağda seçilen ekran. Ekranlar EkranYoneticisi ile değiştirilir; pencere ekranların içini bilmez, yalnızca EkranTemeli'ni tanır.
 /// </summary>
-public class AnaPencere : FluentDesignForm
+/// <remarks>
+/// XtraForm kullanılır: başlık çubuğunu Windows çizer ve tasarımdaki laciverte boyanabilir (FluentDesignForm kendi
+/// başlığını DevExpress temasıyla çizdiği için rengi değiştirilemiyordu).
+/// </remarks>
+public class AnaPencere : XtraForm
 {
-    private readonly FluentDesignFormContainer _icerik;
+    private readonly Panel _icerik;
     private readonly AccordionControl _menu;
     private readonly EkranYoneticisi _ekranlar;
     private readonly Dictionary<AccordionControlElement, EkranTuru> _menuEkranlari = new();
+    private const int MenuGenisligi = 84;
+    private const int SimgeBoyutu = 26;
+    private readonly ToolTip _avatarIpucu = new();
+    private readonly PictureBox _avatar = new()
+    {
+        SizeMode = PictureBoxSizeMode.CenterImage,
+        Dock = DockStyle.Bottom,
+        Height = 64,
+        BackColor = Tema.Lacivert,
+    };
 
     public AnaPencere()
     {
@@ -24,19 +39,13 @@ public class AnaPencere : FluentDesignForm
         Size = new Size(1440, 900);
         MinimumSize = new Size(1100, 700);
 
-        _icerik = new FluentDesignFormContainer { Dock = DockStyle.Fill, BackColor = Tema.Zemin };
+        _icerik = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Zemin };
         _menu = MenuOlustur();
 
-        // Başlık çubuğu: logo + "VetNova"; menünün aç/kapa düğmesi de buraya taşınır.
-        var baslikCubugu = new FluentDesignFormControl { FluentDesignForm = this };
-
-        // Önce Fill, sonra Left, en son başlık eklenir; böylece başlık en üstte, menü solda, içerik kalan alanda durur.
+        // Önce Fill, sonra Left eklenir; böylece menü solda sabit kalır, içerik kalan alanı doldurur.
+        // Başlık çubuğu Windows'un kendisidir (koyu laciverte boyanır, bkz. OnHandleCreated).
         Controls.Add(_icerik);
         Controls.Add(_menu);
-        Controls.Add(baslikCubugu);
-        FluentDesignFormControl = baslikCubugu;
-        ControlContainer = _icerik;
-        NavigationControl = _menu;
 
         _ekranlar = new EkranYoneticisi(_icerik, new Dictionary<EkranTuru, Func<EkranTemeli>>
         {
@@ -50,8 +59,39 @@ public class AnaPencere : FluentDesignForm
         });
         _ekranlar.EkranDegisti += ekran => Text = $"VetNova — {ekran.Baslik}";
 
-        Load += async (_, _) => await GosterAsync(EkranTuru.AnaEkran);
+        Load += async (_, _) =>
+        {
+            HekimAvatariniAyarla();
+            await GosterAsync(EkranTuru.AnaEkran);
+        };
     }
+
+    /// <summary>Pencere oluşunca başlık çubuğu tasarımdaki koyu laciverte boyanır.</summary>
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        PencereBasligi.Boya(Handle, Tema.Lacivert, Color.White);
+    }
+
+    /// <summary>Giriş ekranı olmadığı için ilk veterinerin baş harfleri gösterilir (ör. Ahmet Kaya → "AK").</summary>
+    private void HekimAvatariniAyarla()
+    {
+        try
+        {
+            var hekim = new VeterinerServisi().Listele().FirstOrDefault();
+            if (hekim is null)
+                return;
+            _avatar.Image = Simgeler.Avatar(BasHarfler(hekim.AdSoyad), 36);
+            _avatarIpucu.SetToolTip(_avatar, hekim.GosterimAdi());
+        }
+        catch (Exception)
+        {
+            // Avatar süs amaçlıdır; veritabanı hatası zaten açılışta gösterilir.
+        }
+    }
+
+    internal static string BasHarfler(string adSoyad)
+        => string.Concat(adSoyad.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0], new System.Globalization.CultureInfo("tr-TR"))));
 
     /// <summary>Başka ekranlar da (ör. ana ekrandaki "Muayeneyi başlat") ekran değiştirmek için bunu çağırır.</summary>
     public async Task GosterAsync(EkranTuru tur)
@@ -60,6 +100,7 @@ public class AnaPencere : FluentDesignForm
         {
             await _ekranlar.GosterAsync(tur);
             _menu.SelectedElement = _menuEkranlari.First(m => m.Value == tur).Key;
+            _menu.Refresh(); // Mor seçim kutusu yeni öğeye taşınsın
         }
         catch (Exception hata)
         {
@@ -69,24 +110,27 @@ public class AnaPencere : FluentDesignForm
 
     private AccordionControl MenuOlustur()
     {
+        // Standart görünümde, sabit 84 px genişlikte, yalnızca simgeli menü (ekran adları ipucu olarak görünür).
+        // Aç/kapa düğmesi yoktur; öğeler elle çizildiği için seçim kutusu tasarımdaki gibi yuvarlak köşeli olur.
         var menu = new AccordionControl
         {
             Dock = DockStyle.Left,
-            ViewType = AccordionControlViewType.HamburgerMenu,
+            Width = MenuGenisligi,
+            ViewType = AccordionControlViewType.Standard,
             AllowItemSelection = true,
             ShowToolTips = true,
+            ItemHeight = 60,
+            ScrollBarMode = ScrollBarMode.Hidden,
         };
-        menu.OptionsMinimizing.AllowMinimizeMode = DefaultBoolean.True;
-        menu.OptionsMinimizing.State = AccordionControlState.Minimized;
-        menu.OptionsMinimizing.MinimizedWidth = 84; // Tasarımdaki geniş simge şeridi
+        menu.Padding = new Padding(0, 12, 0, 0);
+        // Simge ortalansın: girinti = (menü genişliği - simge genişliği) / 2
+        menu.QueryElementIndent += (_, e) => e.Indent = (MenuGenisligi - SimgeBoyutu) / 2;
 
-        // Koyu lacivert menü; seçili öğe mor, üzerine gelinen öğe hafif açık.
         menu.Appearance.AccordionControl.BackColor = Tema.Lacivert;
         menu.Appearance.Item.Normal.ForeColor = Tema.SolukBeyaz;
-        menu.Appearance.Item.Hovered.BackColor = ControlPaint.Light(Tema.Lacivert, 0.4f);
-        menu.Appearance.Item.Hovered.ForeColor = Color.White;
-        menu.Appearance.Item.Pressed.BackColor = Tema.Mor;
-        menu.Appearance.Item.Pressed.ForeColor = Color.White;
+
+        // Seçili öğe tasarımdaki gibi yuvarlak köşeli mor kutu; öğelerin arka planı elle çizilir.
+        menu.CustomDrawElement += MenuOgesiniCiz;
 
         MenuOgesiEkle(menu, EkranTuru.AnaEkran, "Ana ekran", Simgeler.AnaEkran);
         MenuOgesiEkle(menu, EkranTuru.Hastalar, "Hastalar", Simgeler.Hastalar);
@@ -96,17 +140,8 @@ public class AnaPencere : FluentDesignForm
         MenuOgesiEkle(menu, EkranTuru.Faturalar, "Faturalar", Simgeler.Faturalar);
         MenuOgesiEkle(menu, EkranTuru.Raporlar, "Raporlar", Simgeler.Raporlar);
 
-        // En altta hekimin baş harfleri (tasarımdaki sarı "DR" avatarı): menünün altına yapışan küçük bir panel.
-        var avatar = new PictureBox
-        {
-            Image = Simgeler.Avatar("DR", 36),
-            SizeMode = PictureBoxSizeMode.CenterImage,
-            Dock = DockStyle.Bottom,
-            Height = 64,
-            BackColor = Tema.Lacivert,
-        };
-        new ToolTip().SetToolTip(avatar, "Dr. Ahmet Kaya");
-        menu.Controls.Add(avatar);
+        // En altta hekimin baş harfleri (sarı avatar): menünün altına yapışan küçük bir panel.
+        menu.Controls.Add(_avatar);
 
         menu.ElementClick += async (_, e) =>
         {
@@ -116,11 +151,56 @@ public class AnaPencere : FluentDesignForm
         return menu;
     }
 
+    /// <summary>
+    /// Menü öğesini çizer: seçiliyse simgenin çevresine yuvarlak köşeli mor kutu, fare üzerindeyse hafif açık kutu.
+    /// Simgenin kendisini DevExpress çizer (e.DrawImage).
+    /// </summary>
+    private void MenuOgesiniCiz(object? sender, CustomDrawElementEventArgs e)
+    {
+        if (e.Element.Style != ElementStyle.Item)
+            return;
+
+        var kutu = KareKutu(e.ObjectInfo.HeaderBounds, e.ObjectInfo.ImageBounds, kenar: 52);
+        Color? renk = e.Element == _menu.SelectedElement ? Tema.Mor
+                    : e.ObjectInfo.State == DevExpress.Utils.Drawing.ObjectState.Hot ? ControlPaint.Light(Tema.Lacivert, 0.35f)
+                    : null;
+        if (renk is not null)
+        {
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var yol = YuvarlakDikdortgen(kutu, yaricap: 12);
+            using var firca = new SolidBrush(renk.Value);
+            e.Graphics.FillPath(firca, yol);
+        }
+        e.DrawImage();
+        e.Handled = true;
+    }
+
+    /// <summary>Simgeyi ortalayan, öğe yüksekliğine sığan kare kutu.</summary>
+    private static Rectangle KareKutu(Rectangle oge, Rectangle simge, int kenar)
+    {
+        kenar = Math.Min(kenar, oge.Height - 4);
+        var merkez = new Point(simge.X + simge.Width / 2, oge.Y + oge.Height / 2);
+        return new Rectangle(merkez.X - kenar / 2, merkez.Y - kenar / 2, kenar, kenar);
+    }
+
+    private static System.Drawing.Drawing2D.GraphicsPath YuvarlakDikdortgen(Rectangle r, int yaricap)
+    {
+        int d = yaricap * 2;
+        var yol = new System.Drawing.Drawing2D.GraphicsPath();
+        yol.AddArc(r.X, r.Y, d, d, 180, 90);
+        yol.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        yol.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        yol.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        yol.CloseFigure();
+        return yol;
+    }
+
     private void MenuOgesiEkle(AccordionControl menu, EkranTuru tur, string ad, SvgImage simge)
     {
-        var oge = new AccordionControlElement(ElementStyle.Item) { Text = ad, Hint = ad };
+        // Metin boş: menü yalnızca simge gösterir; ekranın adı fareyle üzerine gelince ipucu (Hint) olarak çıkar.
+        var oge = new AccordionControlElement(ElementStyle.Item) { Text = string.Empty, Hint = ad };
         oge.ImageOptions.SvgImage = simge;
-        oge.ImageOptions.SvgImageSize = new Size(26, 26);
+        oge.ImageOptions.SvgImageSize = new Size(SimgeBoyutu, SimgeBoyutu);
         menu.Elements.Add(oge);
         _menuEkranlari[oge] = tur;
     }

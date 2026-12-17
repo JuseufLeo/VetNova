@@ -18,6 +18,10 @@ static class Program
         DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle(DevExpress.LookAndFeel.SkinStyle.WXI);
         DevExpress.XtraEditors.WindowsFormsSettings.SetAccentColor(Tema.Mor);
 
+        // Başlık çubuğunu DevExpress teması yerine Windows çizsin; böylece tasarımdaki koyu laciverte boyanabilir
+        // (bkz. PencereBasligi). Tema, pencerenin içini çizmeye devam eder.
+        DevExpress.XtraEditors.WindowsFormsSettings.DisableFormSkins();
+
         // Yakalanmamış bir hata olursa program kapanmasın; kullanıcıya anlaşılır bir mesaj gösterilsin.
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => HataGoster(e.Exception);
