@@ -111,7 +111,8 @@ public class GunOzetiAsistanTestleri : VeritabaniTestiTemeli, IDisposable
     {
         var pano = new OzetServisi(Fabrika).PanoyuGetir();
 
-        Assert.True(pano.BuAyYeniHastaSayisi >= 8);           // Örnek veri bu ay kuruldu
+        // Örnek veride 6 hasta geçmiş aylarda, 2'si (Tosbi, Fındık) bu ay kaydedildi; diğer testler bu ay yeni hasta ekleyebilir.
+        Assert.InRange(pano.BuAyYeniHastaSayisi, 2, pano.KayitliHastaSayisi - 6);
         Assert.True(pano.TamamlananRandevuSayisi >= 1);      // Boncuk bugün tamamlandı
         Assert.True(pano.TamamlananRandevuSayisi <= pano.BugunkuRandevuSayisi);
     }

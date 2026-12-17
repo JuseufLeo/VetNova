@@ -18,26 +18,31 @@ public static class OrnekVeriYukleyici
 
         var bugun = DateTime.Today;
 
+        // Kayıt tarihleri geçmiş aylara dağıtılır: hastaların çoğu eski, bu ay yalnızca 2 yeni hasta (Tosbi ve Fındık) var.
+        // Yeni kayıtlar ayın ilk günlerinde de bu ayın içinde kalsın diye gün sayısı ayın gününe göre sınırlanır.
+        DateTime AyOnce(int ay) => bugun.AddMonths(-ay);
+        DateTime BuAy(int gunOnce) => bugun.AddDays(-Math.Min(gunOnce, bugun.Day - 1));
+
         // ---------- Veterinerler ----------
-        var drAhmet = new Veteriner { AdSoyad = "Ahmet Kaya", Telefon = "0555 000 10 01", Eposta = "ahmet.kaya@vetnova.example.com", Uzmanlik = "Kedi ve köpek, ortopedi" };
-        var drElif = new Veteriner { AdSoyad = "Elif Demir", Telefon = "0555 000 10 02", Eposta = "elif.demir@vetnova.example.com", Uzmanlik = "Egzotik hayvanlar (kuş, kemirgen, sürüngen)" };
+        var drAhmet = new Veteriner { AdSoyad = "Ahmet Kaya", Telefon = "0555 000 10 01", Eposta = "ahmet.kaya@vetnova.example.com", Uzmanlik = "Kedi ve köpek, ortopedi", OlusturmaTarihi = AyOnce(30) };
+        var drElif = new Veteriner { AdSoyad = "Elif Demir", Telefon = "0555 000 10 02", Eposta = "elif.demir@vetnova.example.com", Uzmanlik = "Egzotik hayvanlar (kuş, kemirgen, sürüngen)", OlusturmaTarihi = AyOnce(24) };
 
         // ---------- Sahipler ----------
-        var can = new Sahip { AdSoyad = "Can Yıldız", Telefon = "0555 000 20 01", Eposta = "can.yildiz@example.com", Adres = "Lale Sok. No: 5" };
-        var zeynep = new Sahip { AdSoyad = "Zeynep Arslan", Telefon = "0555 000 20 02", Eposta = "zeynep.arslan@example.com", Adres = "Menekşe Cad. No: 12/3" };
-        var mehmet = new Sahip { AdSoyad = "Mehmet Öztürk", Telefon = "0555 000 20 03", Adres = "Papatya Sok. No: 8" };
-        var ayse = new Sahip { AdSoyad = "Ayşe Kılıç", Telefon = "0555 000 20 04", Eposta = "ayse.kilic@example.com" };
-        var burak = new Sahip { AdSoyad = "Burak Şahin", Telefon = "0555 000 20 05", Eposta = "burak.sahin@example.com", Adres = "Gül Sok. No: 21" };
+        var can = new Sahip { AdSoyad = "Can Yıldız", Telefon = "0555 000 20 01", Eposta = "can.yildiz@example.com", Adres = "Lale Sok. No: 5", OlusturmaTarihi = AyOnce(20) };
+        var zeynep = new Sahip { AdSoyad = "Zeynep Arslan", Telefon = "0555 000 20 02", Eposta = "zeynep.arslan@example.com", Adres = "Menekşe Cad. No: 12/3", OlusturmaTarihi = AyOnce(14) };
+        var mehmet = new Sahip { AdSoyad = "Mehmet Öztürk", Telefon = "0555 000 20 03", Adres = "Papatya Sok. No: 8", OlusturmaTarihi = AyOnce(6) };
+        var ayse = new Sahip { AdSoyad = "Ayşe Kılıç", Telefon = "0555 000 20 04", Eposta = "ayse.kilic@example.com", OlusturmaTarihi = BuAy(10) };
+        var burak = new Sahip { AdSoyad = "Burak Şahin", Telefon = "0555 000 20 05", Eposta = "burak.sahin@example.com", Adres = "Gül Sok. No: 21", OlusturmaTarihi = AyOnce(9) };
 
         // ---------- Hayvanlar (farklı türler) ----------
-        var duman = new Hayvan { Sahip = can, Ad = "Duman", Tur = HayvanTuru.Kopek, Irk = "Golden Retriever", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2021, 3, 14), Kilo = 32.4m, MikrocipNo = "900123456789001", Kisir = true };
-        var mia = new Hayvan { Sahip = zeynep, Ad = "Mia", Tur = HayvanTuru.Kedi, Irk = "British Shorthair", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2020, 8, 2), Kilo = 4.2m, MikrocipNo = "900123456789002", Kisir = true, Alerjiler = "Penisilin" };
-        var limon = new Hayvan { Sahip = zeynep, Ad = "Limon", Tur = HayvanTuru.Kus, Irk = "Muhabbet kuşu", Cinsiyet = Cinsiyet.Bilinmiyor, DogumTarihi = new DateTime(2024, 4, 10), Kilo = 0.035m };
-        var pamuk = new Hayvan { Sahip = mehmet, Ad = "Pamuk", Tur = HayvanTuru.Tavsan, Irk = "Hollanda Lop", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2025, 1, 20), Kilo = 1.8m };
-        var findik = new Hayvan { Sahip = mehmet, Ad = "Fındık", Tur = HayvanTuru.Kemirgen, Irk = "Suriye hamsteri", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2025, 6, 1), Kilo = 0.12m };
-        var tosbi = new Hayvan { Sahip = ayse, Ad = "Tosbi", Tur = HayvanTuru.Surungen, Irk = "Kırmızı yanaklı su kaplumbağası", Cinsiyet = Cinsiyet.Bilinmiyor, Kilo = 0.65m };
-        var karamel = new Hayvan { Sahip = burak, Ad = "Karamel", Tur = HayvanTuru.Kedi, Irk = "Tekir", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2023, 5, 5), Kilo = 5.1m };
-        var boncuk = new Hayvan { Sahip = burak, Ad = "Boncuk", Tur = HayvanTuru.Kopek, Irk = "Pomeranian", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2022, 9, 9), Kilo = 3.0m, MikrocipNo = "900123456789008", Kisir = true };
+        var duman = new Hayvan { Sahip = can, Ad = "Duman", Tur = HayvanTuru.Kopek, Irk = "Golden Retriever", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2021, 3, 14), Kilo = 32.4m, MikrocipNo = "900123456789001", Kisir = true, OlusturmaTarihi = AyOnce(20) };
+        var mia = new Hayvan { Sahip = zeynep, Ad = "Mia", Tur = HayvanTuru.Kedi, Irk = "British Shorthair", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2020, 8, 2), Kilo = 4.2m, MikrocipNo = "900123456789002", Kisir = true, Alerjiler = "Penisilin", OlusturmaTarihi = AyOnce(14) };
+        var limon = new Hayvan { Sahip = zeynep, Ad = "Limon", Tur = HayvanTuru.Kus, Irk = "Muhabbet kuşu", Cinsiyet = Cinsiyet.Bilinmiyor, DogumTarihi = new DateTime(2024, 4, 10), Kilo = 0.035m, OlusturmaTarihi = AyOnce(8) };
+        var pamuk = new Hayvan { Sahip = mehmet, Ad = "Pamuk", Tur = HayvanTuru.Tavsan, Irk = "Hollanda Lop", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2025, 1, 20), Kilo = 1.8m, OlusturmaTarihi = AyOnce(6) };
+        var findik = new Hayvan { Sahip = mehmet, Ad = "Fındık", Tur = HayvanTuru.Kemirgen, Irk = "Suriye hamsteri", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2025, 6, 1), Kilo = 0.12m, OlusturmaTarihi = BuAy(3) };
+        var tosbi = new Hayvan { Sahip = ayse, Ad = "Tosbi", Tur = HayvanTuru.Surungen, Irk = "Kırmızı yanaklı su kaplumbağası", Cinsiyet = Cinsiyet.Bilinmiyor, Kilo = 0.65m, OlusturmaTarihi = BuAy(10) };
+        var karamel = new Hayvan { Sahip = burak, Ad = "Karamel", Tur = HayvanTuru.Kedi, Irk = "Tekir", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2023, 5, 5), Kilo = 5.1m, OlusturmaTarihi = AyOnce(9) };
+        var boncuk = new Hayvan { Sahip = burak, Ad = "Boncuk", Tur = HayvanTuru.Kopek, Irk = "Pomeranian", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2022, 9, 9), Kilo = 3.0m, MikrocipNo = "900123456789008", Kisir = true, OlusturmaTarihi = AyOnce(9) };
 
         // ---------- Fiyat listesi (İşlem: sabit ücret, İlaç: adet başı) ----------
         var genelMuayene = new Islem { Ad = "Genel muayene", BirimFiyat = 750 };
