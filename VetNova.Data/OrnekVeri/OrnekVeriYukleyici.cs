@@ -8,7 +8,7 @@ namespace VetNova.Data.OrnekVeri;
 /// "Bugünün akışı" ve "Aşısı yaklaşan" ekranları dolu görünür.
 /// Kişi bilgileri hayalidir (telefonlar 0555 000..., e-postalar example.com).
 /// </summary>
-public static class OrnekVeriYukleyici
+public static partial class OrnekVeriYukleyici
 {
     /// <summary>Veri eklendiyse true, veritabanı zaten doluysa false döner.</summary>
     public static bool Yukle(VetNovaDbContext db)
@@ -53,6 +53,7 @@ public static class OrnekVeriYukleyici
         var gagaKesimi = new Islem { Ad = "Tırnak / gaga kesimi", BirimFiyat = 250 };
         var pansuman = new Islem { Ad = "Pansuman", BirimFiyat = 350 };
         var kisirlastirma = new Islem { Ad = "Kısırlaştırma operasyonu", BirimFiyat = 6000 };
+        var disTorpuleme = new Islem { Ad = "Diş törpüleme (kemirgen/tavşan)", BirimFiyat = 400 };
 
         var karprofen = new Ilac { Ad = "Karprofen 50 mg tablet", BirimFiyat = 45 };
         var meloksikam = new Ilac { Ad = "Meloksikam süspansiyon", BirimFiyat = 220 };
@@ -61,6 +62,9 @@ public static class OrnekVeriYukleyici
         var probiyotik = new Ilac { Ad = "Probiyotik macun", BirimFiyat = 180 };
         var aVitamini = new Ilac { Ad = "A vitamini enjeksiyonu", BirimFiyat = 200 };
         var icParazitTablet = new Ilac { Ad = "İç parazit tableti", BirimFiyat = 180 };
+        var kulakDamlasi = new Ilac { Ad = "Kulak damlası", BirimFiyat = 260 };
+        var gozDamlasi = new Ilac { Ad = "Göz damlası", BirimFiyat = 190 };
+        var disParazitDamlasi = new Ilac { Ad = "Dış parazit damlası", BirimFiyat = 340 };
 
         // ---------- Aşı tanımları ----------
         var kuduz = new Asi { Ad = "Kuduz", TekrarGun = 365 };
@@ -138,7 +142,13 @@ public static class OrnekVeriYukleyici
         };
         tosbiMuayene.Fatura = FaturaKes(tosbiMuayene, odemeOrani: 0m);
 
-        // ---------- Bugünün akışı ----------
+        // ---------- Son 2 hafta: ek hastalar ve günde 3-6 muayene (ayrı dosyada) ----------
+        var katalog = new Katalog(drAhmet, drElif, genelMuayene, kontrol, asiUygulama, kanTahlili, pansuman, gagaKesimi, disTorpuleme,
+                                  meloksikam, probiyotik, kulakDamlasi, gozDamlasi, disParazitDamlasi, kuduz, karmaKopek, karmaKedi, rhd);
+        var sonIkiHafta = SonIkiHaftayiOlustur(katalog, bugun, out var ekHayvanlar);
+
+        // ---------- Bugünün akışı (8 randevu: 2 tamamlandı, 1 muayenede, 1 geldi, 3 bekliyor, 1 iptal) ----------
+        // 09:30 Gölge'nin tamamlanan aşı ziyareti SonIkiHaftayiOlustur içinde eklenir.
         var boncukRandevu = new Randevu { Hayvan = boncuk, Veteriner = drAhmet, Tarih = bugun.AddHours(9), Tur = RandevuTuru.Muayene, Neden = "Kulak kaşıntısı kontrolü", Durum = RandevuDurumu.Tamamlandi };
         var boncukMuayene = new Muayene
         {
@@ -155,7 +165,9 @@ public static class OrnekVeriYukleyici
         {
             // DEMO: Duman bugün yine sol arka bacakta topallamayla geldi (sıradaki hasta).
             new() { Hayvan = duman, Veteriner = drAhmet, Tarih = bugun.AddHours(10).AddMinutes(30), Tur = RandevuTuru.Muayene, Neden = "Sol arka bacakta topallama", Durum = RandevuDurumu.Geldi },
+            new() { Hayvan = ekHayvanlar["Kuki"], Veteriner = drElif, Tarih = bugun.AddHours(10), Tur = RandevuTuru.Muayene, Neden = "Kanat altında şişlik", Durum = RandevuDurumu.Muayenede },
             new() { Hayvan = mia, Veteriner = drAhmet, Tarih = bugun.AddHours(11).AddMinutes(30), Tur = RandevuTuru.Muayene, Neden = "Gastrit kontrolü" },
+            new() { Hayvan = ekHayvanlar["Zorro"], Veteriner = drAhmet, Tarih = bugun.AddHours(13), Tur = RandevuTuru.Muayene, Neden = "Kulak kontrolü", Durum = RandevuDurumu.Iptal },
             new() { Hayvan = findik, Veteriner = drElif, Tarih = bugun.AddHours(14), Tur = RandevuTuru.Muayene, Neden = "Tüy dökülmesi" },
             new() { Hayvan = karamel, Veteriner = drAhmet, Tarih = bugun.AddHours(15).AddMinutes(30), SureDakika = 90, Tur = RandevuTuru.Operasyon, Neden = "Kısırlaştırma" },
 
@@ -185,13 +197,17 @@ public static class OrnekVeriYukleyici
         // ---------- Kaydet ----------
         db.Veterinerler.AddRange(drAhmet, drElif);
         db.Sahipler.AddRange(can, zeynep, mehmet, ayse, burak);
+        db.Sahipler.AddRange(sonIkiHafta.Sahipler);
         db.Hayvanlar.AddRange(duman, mia, limon, pamuk, findik, tosbi, karamel, boncuk);
-        db.Hizmetler.AddRange(genelMuayene, kontrol, asiUygulama, rontgen, kanTahlili, gagaKesimi, pansuman, kisirlastirma,
-                              karprofen, meloksikam, amoksisilin, probiyotik, aVitamini, icParazitTablet);
+        db.Hayvanlar.AddRange(sonIkiHafta.Hayvanlar);
+        db.Hizmetler.AddRange(genelMuayene, kontrol, asiUygulama, rontgen, kanTahlili, gagaKesimi, pansuman, kisirlastirma, disTorpuleme,
+                              karprofen, meloksikam, amoksisilin, probiyotik, aVitamini, icParazitTablet, kulakDamlasi, gozDamlasi, disParazitDamlasi);
         db.Asilar.AddRange(kuduz, karmaKopek, karmaKedi, losemi, bronsin, icParazit, rhd);
         db.Muayeneler.AddRange(dumanEskiMuayene, miaMuayene, pamukMuayene, limonMuayene, tosbiMuayene, boncukMuayene);
+        db.Muayeneler.AddRange(sonIkiHafta.Muayeneler);
         db.Randevular.AddRange(randevular);
         db.AsiKayitlari.AddRange(asiKayitlari);
+        db.AsiKayitlari.AddRange(sonIkiHafta.AsiKayitlari);
 
         // Boncuk'un yaklaşan kuduz aşısı için 2 gün önce SMS ile hatırlatma yapılmış (hatırlatma geçmişi örneği).
         db.Hatirlatmalar.Add(new Hatirlatma
