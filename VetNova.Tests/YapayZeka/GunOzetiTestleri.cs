@@ -36,6 +36,43 @@ public class GunOzetiTestleri
     }
 
     [Fact]
+    public async Task Gun_ozeti_isteminde_randevular_durumlarina_gore_ayri_basliklarda_verilir()
+    {
+        var (bugun, _) = Senaryolar.Duman();
+        Randevu R(string ad, double saat, RandevuDurumu durum)
+            => new() { Hayvan = new Hayvan { Ad = ad, Tur = HayvanTuru.Kedi }, Tarih = DateTime.Today.AddHours(saat), Neden = "Kontrol", Durum = durum };
+        var pano = new PanoOzeti
+        {
+            BugununAkisi =
+            [
+                R("Boncuk", 9, RandevuDurumu.Tamamlandi),
+                new Randevu { Hayvan = bugun.Hayvan, Tarih = DateTime.Today.AddHours(10.5), Neden = "Topallama", Durum = RandevuDurumu.Geldi },
+                R("Mia", 11.5, RandevuDurumu.Bekliyor),
+                R("Zorro", 13, RandevuDurumu.Iptal),
+            ],
+        };
+        var yz = new SahteYapayZeka("- Özet");
+
+        await yz.GunOzetiAsync(pano);
+
+        // Her hasta kendi durum başlığının altında: Duman "geldi" bölümünde, "henüz gelmedi" bölümünde değil.
+        string Bolum(string baslik)
+        {
+            var metin = yz.SonKullaniciMesaji!;
+            int bas = metin.IndexOf(baslik, StringComparison.Ordinal);
+            Assert.True(bas >= 0, $"'{baslik}' başlığı yok");
+            int son = metin.IndexOf(Environment.NewLine + Environment.NewLine, bas, StringComparison.Ordinal);
+            return son < 0 ? metin[bas..] : metin[bas..son];
+        }
+        Assert.Contains("Duman (Köpek)", Bolum("KLİNİĞE GELDİ"));
+        Assert.DoesNotContain("Duman", Bolum("HENÜZ KLİNİĞE GELMEDİ"));
+        Assert.Contains("Mia", Bolum("HENÜZ KLİNİĞE GELMEDİ"));
+        Assert.Contains("Boncuk", Bolum("MUAYENESİ TAMAMLANDI"));
+        Assert.Contains("Zorro", Bolum("İPTAL EDİLDİ"));
+        Assert.DoesNotContain("MUAYENEDE", yz.SonKullaniciMesaji); // Boş grup başlığı yazılmaz.
+    }
+
+    [Fact]
     public void Hazir_ozet_sayilari_ve_siradaki_hastayi_icerir()
     {
         var (bugun, _) = Senaryolar.Duman();

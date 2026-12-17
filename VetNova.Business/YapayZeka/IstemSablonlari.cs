@@ -122,7 +122,22 @@ internal static class IstemSablonlari
         En fazla 5 madde; her madde "- " ile başlasın ve tek cümle olsun. Başlık yazma, doğrudan maddelerle başla. Sade Türkçe kullan.
         Önce dikkat gerektirenleri (operasyonlar, gelmiş ve bekleyen hastalar, gecikmiş aşılar), sonra sayıları yaz.
         Yalnızca verilen bilgileri kullan, uydurma.
+        Randevular durumlarına göre ayrı başlıklar altında verilir. Bir hastanın durumunu yalnızca altında listelendiği başlıktan al;
+        farklı başlıklardaki hastaları aynı cümlede birleştirme.
         """;
+
+    /// <summary>
+    /// Günün randevuları durumlarına göre gruplanır. Tek liste halinde satır sonunda durum yazınca küçük modeller
+    /// "kliniğe geldi" ile "henüz gelmedi" hastalarını karıştırabiliyordu; ayrı başlıklar bu karışıklığı önler.
+    /// </summary>
+    private static readonly (RandevuDurumu Durum, string Baslik)[] DurumGruplari =
+    {
+        (RandevuDurumu.Muayenede, "ŞU AN MUAYENEDE"),
+        (RandevuDurumu.Geldi, "KLİNİĞE GELDİ, SIRA BEKLİYOR"),
+        (RandevuDurumu.Bekliyor, "HENÜZ KLİNİĞE GELMEDİ (ileri saatteki randevular)"),
+        (RandevuDurumu.Tamamlandi, "MUAYENESİ TAMAMLANDI"),
+        (RandevuDurumu.Iptal, "İPTAL EDİLDİ"),
+    };
 
     public static string GunOzetiKullaniciMesaji(PanoOzeti pano, DateTime bugun)
     {
@@ -132,11 +147,20 @@ internal static class IstemSablonlari
         sb.AppendLine("BUGÜNÜN RANDEVULARI");
         if (pano.BugununAkisi.Count == 0)
             sb.AppendLine("- Randevu yok.");
-        foreach (var r in pano.BugununAkisi)
+        foreach (var (durum, baslik) in DurumGruplari)
         {
-            var hasta = r.Hayvan is null ? "?" : $"{r.Hayvan.Ad} ({r.Hayvan.Tur.GorunenAd()})";
-            sb.AppendLine($"- {r.Tarih:HH:mm} {hasta}, {r.Tur.GorunenAd()}, neden: {r.Neden ?? "belirtilmedi"}, " +
-                          $"durum: {DurumAciklamasi(r.Durum)}"); // Gizlilik: hekim ve sahip adı gönderilmez
+            var grup = pano.BugununAkisi.Where(r => r.Durum == durum).OrderBy(r => r.Tarih).ToList();
+            if (grup.Count == 0)
+                continue;
+
+            sb.AppendLine();
+            sb.AppendLine($"{baslik}:");
+            foreach (var r in grup)
+            {
+                var hasta = r.Hayvan is null ? "?" : $"{r.Hayvan.Ad} ({r.Hayvan.Tur.GorunenAd()})";
+                // Gizlilik: hekim ve sahip adı gönderilmez.
+                sb.AppendLine($"- {r.Tarih:HH:mm} {hasta}, {r.Tur.GorunenAd()}, neden: {r.Neden ?? "belirtilmedi"}");
+            }
         }
 
         sb.AppendLine();
@@ -185,17 +209,6 @@ internal static class IstemSablonlari
 
     /// <summary>İstemde her kaydın yanına yazılan tür: modelin parazit uygulamasına "aşı" dememesi için açıkça belirtilir.</summary>
     private static string TurEtiketi(Asi? asi) => asi?.ParazitUygulamasi == true ? "ilaç uygulaması, aşı DEĞİL" : "aşı";
-
-    /// <summary>Randevu durumunu, modelin yanlış anlamayacağı açık bir cümleyle anlatır.</summary>
-    private static string DurumAciklamasi(RandevuDurumu durum) => durum switch
-    {
-        RandevuDurumu.Bekliyor => "henüz kliniğe gelmedi",
-        RandevuDurumu.Geldi => "kliniğe geldi, muayenesi henüz başlamadı",
-        RandevuDurumu.Muayenede => "şu an muayenede",
-        RandevuDurumu.Tamamlandi => "muayenesi tamamlandı",
-        RandevuDurumu.Iptal => "randevu iptal edildi",
-        _ => durum.GorunenAd(),
-    };
 
     // ---------- Ortak parçalar ----------
 
