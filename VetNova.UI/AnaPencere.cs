@@ -51,7 +51,7 @@ public class AnaPencere : XtraForm
         {
             [EkranTuru.AnaEkran] = () => new AnaEkran(),
             [EkranTuru.Hastalar] = () => new HastalarEkrani(),
-            [EkranTuru.Takvim] = () => new HazirlaniyorEkrani("Randevu takvimi", "Haftalık randevu takvimi burada olacak."),
+            [EkranTuru.Takvim] = () => new TakvimEkrani(),
             [EkranTuru.Muayene] = () => new HazirlaniyorEkrani("Muayene", "Vital değerler, hekim notu ve yapay zeka asistanı burada olacak."),
             [EkranTuru.Asilar] = () => new HazirlaniyorEkrani("Aşılar ve hatırlatmalar", "Aşısı yaklaşan hayvanlar ve sahiplerine hatırlatma mesajları burada olacak."),
             [EkranTuru.Faturalar] = () => new HazirlaniyorEkrani("Faturalar", "Faturalar ve bekleyen ödemeler burada olacak."),
@@ -106,6 +106,18 @@ public class AnaPencere : XtraForm
         {
             Program.HataGoster(hata);
         }
+    }
+
+    /// <summary>
+    /// Takvime geçer ve yeni randevu formunu açar (ana ekrandaki "+ Yeni randevu", hasta kartındaki "Randevu ver").
+    /// <paramref name="hayvanId"/> verilirse o hasta formda seçili gelir.
+    /// </summary>
+    public async Task RandevuVerAsync(int? hayvanId = null)
+    {
+        await GosterAsync(EkranTuru.Takvim);
+        Refresh(); // Form açılmadan önce takvim çizilsin (arkada eski ekran görünmesin)
+        if (_ekranlar.Getir(EkranTuru.Takvim) is TakvimEkrani takvim)
+            await takvim.YeniRandevuAsync(hayvanId);
     }
 
     private AccordionControl MenuOlustur()
