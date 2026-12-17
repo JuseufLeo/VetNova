@@ -136,7 +136,7 @@ internal static class IstemSablonlari
         {
             var hasta = r.Hayvan is null ? "?" : $"{r.Hayvan.Ad} ({r.Hayvan.Tur.GorunenAd()})";
             sb.AppendLine($"- {r.Tarih:HH:mm} {hasta}, {r.Tur.GorunenAd()}, neden: {r.Neden ?? "belirtilmedi"}, " +
-                          $"durum: {DurumAciklamasi(r.Durum)}, hekim: {r.Veteriner?.GosterimAdi()}");
+                          $"durum: {DurumAciklamasi(r.Durum)}"); // Gizlilik: hekim ve sahip adı gönderilmez
         }
 
         sb.AppendLine();

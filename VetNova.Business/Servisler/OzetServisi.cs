@@ -38,20 +38,32 @@ public class OzetServisi : ServisTemeli
                 .Select(f => new { f.Toplam, f.Odenen })
                 .ToList();
 
+            var ayBasi = new DateTime(bugun.Year, bugun.Month, 1);
+            var haftalik = HaftalikSayilar(db, bugun);
+            int gecenHafta = db.Muayeneler.Count(m => m.Tarih >= bugun.AddDays(-13) && m.Tarih < bugun.AddDays(-6));
+
             return new PanoOzeti
             {
                 SiradakiHasta = siradaki,
                 BugununAkisi = bugunku,
                 BugunkuRandevuSayisi = bugunku.Count(r => r.Durum != RandevuDurumu.Iptal),
+                TamamlananRandevuSayisi = bugunku.Count(r => r.Durum == RandevuDurumu.Tamamlandi),
                 AsisiYaklasanSayisi = yaklasan,
                 AsisiGecikmisSayisi = gecikmis,
                 BekleyenOdemeSayisi = bekleyenler.Count,
                 BekleyenOdemeTutari = bekleyenler.Sum(f => f.Toplam - f.Odenen),
                 KayitliHastaSayisi = db.Hayvanlar.Count(),
-                HaftalikHastaSayisi = HaftalikSayilar(db, bugun),
+                BuAyYeniHastaSayisi = db.Hayvanlar.Count(h => h.OlusturmaTarihi >= ayBasi),
+                HaftalikHastaSayisi = haftalik,
+                GecenHaftaHastaSayisi = gecenHafta,
+                HaftalikDegisimYuzdesi = DegisimYuzdesi(haftalik.Values.Sum(), gecenHafta),
             };
         });
     }
+
+    /// <summary>Bu hafta ile geçen hafta arasındaki yüzde değişim (ör. 18 → "+18%"). Geçen hafta hiç hasta yoksa hesaplanamaz (null).</summary>
+    public static int? DegisimYuzdesi(int buHafta, int gecenHafta)
+        => gecenHafta == 0 ? null : (int)Math.Round((buHafta - gecenHafta) * 100.0 / gecenHafta);
 
     /// <summary>Son 7 gün (bugün dahil); hiç muayene olmayan günler de 0 ile listede yer alır.</summary>
     private static Dictionary<DateTime, int> HaftalikSayilar(VetNovaDbContext db, DateTime bugun)

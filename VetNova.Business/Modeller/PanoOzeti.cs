@@ -11,6 +11,18 @@ public class PanoOzeti
     public List<Randevu> BugununAkisi { get; init; } = new();
 
     public int BugunkuRandevuSayisi { get; init; }
+
+    /// <summary>Bugün tamamlanan randevular ("3/12 tamamlandı").</summary>
+    public int TamamlananRandevuSayisi { get; init; }
+
+    /// <summary>Bu ay kaydedilen yeni hastalar ("Bu ay +6 yeni").</summary>
+    public int BuAyYeniHastaSayisi { get; init; }
+
+    /// <summary>Bir önceki 7 günde muayene edilen hasta sayısı.</summary>
+    public int GecenHaftaHastaSayisi { get; init; }
+
+    /// <summary>Son 7 günün geçen haftaya göre yüzde değişimi; geçen hafta hiç hasta yoksa null.</summary>
+    public int? HaftalikDegisimYuzdesi { get; init; }
     public int AsisiYaklasanSayisi { get; init; }
     public int AsisiGecikmisSayisi { get; init; }
     public int BekleyenOdemeSayisi { get; init; }

@@ -33,6 +33,7 @@ public static class UygulamaBaslatici
         try
         {
             VeritabaniHazirlayici.DemoVerisiniYenile();
+            new GunOzetiOnbellegi().Temizle(); // Eski verinin özeti geçersiz
         }
         catch (Exception hata)
         {

@@ -16,15 +16,19 @@ public class YapayZekaAsistani
     private readonly HayvanServisi _hayvanlar;
     private readonly OzetServisi _ozet;
     private readonly AsiHatirlatmaServisi _hatirlatmalar;
+    private readonly GunOzetiOnbellegi _gunOzetiOnbellegi;
 
     /// <param name="yapayZeka">Verilmezse ayar dosyasındaki sağlayıcı kullanılır.</param>
-    public YapayZekaAsistani(IYapayZekaServisi? yapayZeka = null, Func<VetNovaDbContext>? contextFabrikasi = null)
+    /// <param name="gunOzetiOnbellegi">Testler kendi geçici klasörünü verir; verilmezse %LOCALAPPDATA%\VetNova kullanılır.</param>
+    public YapayZekaAsistani(IYapayZekaServisi? yapayZeka = null, Func<VetNovaDbContext>? contextFabrikasi = null,
+                             GunOzetiOnbellegi? gunOzetiOnbellegi = null)
     {
         _yapayZeka = yapayZeka ?? YapayZekaFabrikasi.Olustur();
         _muayeneler = new MuayeneServisi(contextFabrikasi);
         _hayvanlar = new HayvanServisi(contextFabrikasi);
         _ozet = new OzetServisi(contextFabrikasi);
         _hatirlatmalar = new AsiHatirlatmaServisi(contextFabrikasi);
+        _gunOzetiOnbellegi = gunOzetiOnbellegi ?? new GunOzetiOnbellegi();
     }
 
     public string SaglayiciAdi => _yapayZeka.SaglayiciAdi;
@@ -54,9 +58,35 @@ public class YapayZekaAsistani
     public Task<string> HastaOzetiAsync(int hayvanId, CancellationToken iptal = default)
         => _yapayZeka.HastaOzetiAsync(_hayvanlar.HastaKartiGetir(hayvanId), iptal);
 
-    /// <summary>Ana ekrandaki "Günün özeti" paneli.</summary>
-    public Task<string> GunOzetiAsync(CancellationToken iptal = default)
-        => _yapayZeka.GunOzetiAsync(_ozet.PanoyuGetir(), iptal);
+    /// <summary>
+    /// Ana ekrandaki "Günün özeti" paneli. Yapay zeka günde bir kez çağrılır: bugünün özeti hazırsa saklanmış olan döner.
+    /// <paramref name="yenidenHazirla"/> true ise (paneldeki "yenile" düğmesi) yapay zeka yeniden çağrılır.
+    /// Yapay zeka çalışmazsa sayılardan hazır bir özet döner (saklanmaz; sonraki denemede yapay zeka tekrar denenir).
+    /// </summary>
+    public async Task<GunOzetiSonucu> GunOzetiAsync(bool yenidenHazirla = false, CancellationToken iptal = default)
+    {
+        if (!yenidenHazirla && _gunOzetiOnbellegi.Oku(DateTime.Today) is { } hazir)
+            return hazir;
+
+        var pano = _ozet.PanoyuGetir();
+        try
+        {
+            var metin = await _yapayZeka.GunOzetiAsync(pano, iptal).ConfigureAwait(false);
+            var sonuc = new GunOzetiSonucu { Metin = metin, YapayZekaIle = true, HazirlanmaZamani = DateTime.Now };
+            _gunOzetiOnbellegi.Yaz(sonuc);
+            return sonuc;
+        }
+        catch (IslemHatasiException hata)
+        {
+            return new GunOzetiSonucu
+            {
+                Metin = GunOzetiSablonu.Olustur(pano),
+                YapayZekaIle = false,
+                HazirlanmaZamani = DateTime.Now,
+                SablonNedeni = hata.Message,
+            };
+        }
+    }
 
     /// <summary>
     /// Aşısı yaklaşan veya geciken hayvanların sahiplerine, sahip başına tek bir kişisel hatırlatma mesajı hazırlar.
