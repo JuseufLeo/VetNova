@@ -32,8 +32,16 @@ internal static class CevapCozucu
             .Split('\n')
             .Select(s => s.TrimEnd('\r'))
             .Where(s => !s.TrimStart().StartsWith('#'))
-            .Select(s => s.Replace("**", string.Empty).Replace("__", string.Empty));
-        return string.Join("\n", satirlar).Trim();
+            .Select(s => s.Replace("**", string.Empty).Replace("__", string.Empty))
+            .ToList();
+
+        // Modelin en başa eklediği "Klinik Ekibi Günlük Özeti:" gibi başlık satırları atılır (madde olmayan, ':' ile biten kısa satır).
+        while (satirlar.Count > 1 && (string.IsNullOrWhiteSpace(satirlar[0])
+               || (satirlar[0].TrimEnd().EndsWith(':') && !satirlar[0].TrimStart().StartsWith('-') && satirlar[0].Length <= 60)))
+            satirlar.RemoveAt(0);
+
+        // Maddeler arasındaki boş satırlar kaldırılır (dar panelde yer kaplamasın).
+        return string.Join("\n", satirlar.Where((s, i) => !string.IsNullOrWhiteSpace(s) || i == 0)).Trim();
     }
 
     public static (string TibbiKayit, string SahipMesaji, List<string> Uyarilar) NotCevabi(string cevap, string saglayici)

@@ -181,6 +181,16 @@ public class YapayZekaTestleri
     }
 
     [Fact]
+    public async Task Gun_ozetinin_basindaki_baslik_satiri_ve_bos_satirlar_atilir()
+    {
+        var yz = new SahteYapayZeka("Klinik Ekibi Günlük Özeti:\n\n- Karamel'in operasyonu 15:30'da.\n\n- Duman klinikte bekliyor.");
+
+        var ozet = await yz.GunOzetiAsync(new PanoOzeti());
+
+        Assert.Equal("- Karamel'in operasyonu 15:30'da.\n- Duman klinikte bekliyor.", ozet);
+    }
+
+    [Fact]
     public async Task Duz_metin_ozetlerden_bicimlendirme_isaretleri_temizlenir()
     {
         var (bugun, _) = Senaryolar.Duman();
