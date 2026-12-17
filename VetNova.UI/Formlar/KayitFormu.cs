@@ -48,19 +48,23 @@ public abstract class KayitFormu : XtraForm
         _kaydet.Margin = new System.Windows.Forms.Padding(8, 0, 0, 0);
         alt.Controls.Add(_kaydet);
         alt.Controls.Add(_vazgec);
-        // Hata mesajı butonların solunda da yazılır: yalnızca kutunun yanındaki simgeye güvenilmez (gözden kaçmasın).
+        // Hata mesajı butonların hemen üstünde, tam genişlikte kırmızı yazıyla da gösterilir:
+        // yalnızca kutunun yanındaki simgeye güvenilmez (gözden kaçmasın). Hata yokken satır gizlidir.
         _hataMesaji.AutoSizeMode = LabelAutoSizeMode.None;
-        _hataMesaji.Size = new Size(genislik - 290, 40);
-        _hataMesaji.Margin = new System.Windows.Forms.Padding(0, 0, 12, 0);
+        _hataMesaji.Dock = DockStyle.Bottom;
+        _hataMesaji.Height = 44;
+        _hataMesaji.Padding = new System.Windows.Forms.Padding(20, 4, 20, 4);
+        _hataMesaji.Appearance.BackColor = Color.FromArgb(253, 236, 233);
         _hataMesaji.Appearance.TextOptions.WordWrap = DevExpress.Utils.WordWrap.Wrap;
         _hataMesaji.Appearance.TextOptions.VAlignment = DevExpress.Utils.VertAlignment.Center;
-        alt.Controls.Add(_hataMesaji);
+        _hataMesaji.Visible = false;
         _kaydet.Click += (_, _) => KaydetTiklandi();
         _vazgec.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
         AcceptButton = null; // Not kutularında Enter yeni satır olsun diye Kaydet'e bağlanmaz.
         CancelButton = _vazgec;
 
         Controls.Add(Yerlesim);
+        Controls.Add(_hataMesaji);
         Controls.Add(alt);
         Shown += (_, _) => IlkAlanaOdaklan();
     }
@@ -107,7 +111,7 @@ public abstract class KayitFormu : XtraForm
     private void KaydetTiklandi()
     {
         _hatalar.ClearErrors();
-        _hataMesaji.Text = string.Empty;
+        HataYazisiniGoster(null);
         try
         {
             Cursor = Cursors.WaitCursor;
@@ -118,7 +122,7 @@ public abstract class KayitFormu : XtraForm
         catch (GecersizVeriException hata) when (hata.AlanAdi is not null && _alanlar.TryGetValue(hata.AlanAdi, out var editor))
         {
             _hatalar.SetError(editor, hata.Message, ErrorType.Critical);
-            _hataMesaji.Text = hata.Message;
+            HataYazisiniGoster("⚠  " + hata.Message);
             editor.Focus();
         }
         catch (Exception hata)
@@ -129,6 +133,20 @@ public abstract class KayitFormu : XtraForm
         {
             Cursor = Cursors.Default;
         }
+    }
+
+    /// <summary>Hata satırını açar (pencere de o kadar uzar) ya da kapatır; formun alanları yer değiştirmez.</summary>
+    private void HataYazisiniGoster(string? metin)
+    {
+        bool goster = metin is not null;
+        if (_hataMesaji.Visible == goster)
+        {
+            _hataMesaji.Text = metin ?? string.Empty;
+            return;
+        }
+        _hataMesaji.Text = metin ?? string.Empty;
+        _hataMesaji.Visible = goster;
+        Height += goster ? _hataMesaji.Height : -_hataMesaji.Height;
     }
 
     private void IlkAlanaOdaklan() => _alanlar.Values.FirstOrDefault(e => e.Enabled && !e.Properties.ReadOnly)?.Focus();
