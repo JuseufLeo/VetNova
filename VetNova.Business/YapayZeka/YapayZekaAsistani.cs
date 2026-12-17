@@ -36,12 +36,33 @@ public class YapayZekaAsistani
     /// <summary>Uygulama açılırken arka planda çağrılır; yerel modeli belleğe yükler (hata fırlatmaz).</summary>
     public Task HazirlaAsync(CancellationToken iptal = default) => _yapayZeka.HazirlaAsync(iptal);
 
-    /// <summary>Muayene ekranındaki "Yapay zeka ile düzenle" butonu: tıbbi kayıt + sahip mesajı + uyarılar.</summary>
-    public Task<MuayeneTaslagi> MuayeneTaslagiHazirlaAsync(int muayeneId, CancellationToken iptal = default)
+    /// <summary>Muayene ekranında hekimin en fazla bu kadar beklemesi gerekir; sonra anlaşılır bir mesaj çıkar.</summary>
+    public static readonly TimeSpan MuayeneBeklemeSuresi = TimeSpan.FromSeconds(20);
+
+    /// <summary>
+    /// Muayene ekranındaki "Yapay zeka ile düzenle" butonu: tıbbi kayıt + sahip mesajı + uyarılar.
+    /// Cevap <paramref name="enFazlaBekleme"/> (varsayılan 20 sn) içinde gelmezse istek iptal edilir ve
+    /// IslemHatasiException ile Türkçe mesaj döner; hekimin notu kaybolmaz, ekran donmaz.
+    /// </summary>
+    public async Task<MuayeneTaslagi> MuayeneTaslagiHazirlaAsync(int muayeneId, CancellationToken iptal = default,
+                                                                 TimeSpan? enFazlaBekleme = null)
     {
         var muayene = _muayeneler.DetayGetir(muayeneId);
         var gecmis = _muayeneler.OncekiZiyaretler(muayene.HayvanId, muayene.Id).Take(EnFazlaGecmisZiyaret).ToList();
-        return _yapayZeka.NotuDuzenleAsync(muayene, gecmis, iptal);
+
+        var sure = enFazlaBekleme ?? MuayeneBeklemeSuresi;
+        using var zamanlayici = CancellationTokenSource.CreateLinkedTokenSource(iptal);
+        zamanlayici.CancelAfter(sure);
+        try
+        {
+            return await _yapayZeka.NotuDuzenleAsync(muayene, gecmis, zamanlayici.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException hata) when (!iptal.IsCancellationRequested)
+        {
+            throw new IslemHatasiException(
+                $"Yapay zeka {sure.TotalSeconds:0} saniye içinde cevap vermedi. Notunuz kayıtlı; " +
+                "birazdan \"Yeniden yaz\" ile tekrar deneyebilir ya da kaydı kendiniz yazabilirsiniz.", hata);
+        }
     }
 
     /// <summary>

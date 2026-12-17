@@ -1,0 +1,109 @@
+using VetNova.Business;
+using VetNova.Entities;
+
+namespace VetNova.Tests;
+
+/// <summary>Muayene ekranının kullandığı servis işlemleri: açma, formu kaydetme, kural uyarıları, fatura ve süre sınırı.</summary>
+[Collection(VeritabaniKoleksiyonu.Ad)]
+public class MuayeneEkraniTestleri : VeritabaniTestiTemeli
+{
+    private readonly MuayeneServisi _muayeneler;
+    private readonly RandevuServisi _randevular;
+
+    public MuayeneEkraniTestleri(TestVeritabani vt) : base(vt)
+    {
+        _muayeneler = new MuayeneServisi(Fabrika);
+        _randevular = new RandevuServisi(Fabrika);
+    }
+
+    private Randevu RandevuVer(string hayvan, int gunSonra)
+    {
+        var randevu = new Randevu { HayvanId = HayvanId(hayvan), VeterinerId = DrAhmet, Tarih = GunSonra(gunSonra, 11), Neden = "Kontrol" };
+        _randevular.Ekle(randevu);
+        return randevu;
+    }
+
+    [Fact]
+    public void Randevudan_ac_ikinci_kez_ayni_muayeneyi_dondurur_ve_durum_muayenede_olur()
+    {
+        var randevu = RandevuVer("Karamel", 53);
+
+        var ilk = _muayeneler.RandevudanAc(randevu.Id);
+        var ikinci = _muayeneler.RandevudanAc(randevu.Id);
+
+        Assert.Equal(ilk, ikinci);
+        Assert.Equal(RandevuDurumu.Muayenede, _randevular.Getir(randevu.Id).Durum);
+    }
+
+    [Fact]
+    public void Form_kaydedilir_kilo_hastaya_da_yazilir_tamamlayinca_randevu_tamamlandi_olur()
+    {
+        var randevu = RandevuVer("Boncuk", 54);
+        var id = _muayeneler.RandevudanAc(randevu.Id);
+
+        _muayeneler.FormuKaydet(id, new MuayeneFormu
+        {
+            VeterinerId = DrElif, Sikayet = "  Kontrol  ", HekimNotu = "genel durum iyi", Tani = "Sağlıklı",
+            Kilo = 3.1m, Ates = 38.6m, Nabiz = 110, Solunum = 24,
+        });
+        _muayeneler.Tamamla(id);
+
+        var muayene = _muayeneler.DetayGetir(id);
+        Assert.Equal("Kontrol", muayene.Sikayet);
+        Assert.Equal(DrElif, muayene.VeterinerId);
+        Assert.Equal(38.6m, muayene.Ates);
+        Assert.Equal(3.1m, muayene.Hayvan.Kilo);
+        Assert.Equal(RandevuDurumu.Tamamlandi, _randevular.Getir(randevu.Id).Durum);
+    }
+
+    [Fact]
+    public void Hatali_vital_deger_anlasilir_hata_verir_ve_kaydedilmez()
+    {
+        var acik = _muayeneler.AcilMuayeneBaslat(HayvanId("Pamuk"), DrElif, "Kontrol");
+
+        var hata = Assert.Throws<GecersizVeriException>(() =>
+            _muayeneler.FormuKaydet(acik.Id, new MuayeneFormu { VeterinerId = DrElif, Ates = 52m }));
+
+        Assert.Equal("Ateş", hata.AlanAdi);
+        Assert.Null(_muayeneler.DetayGetir(acik.Id).Ates);
+    }
+
+    [Fact]
+    public void Mia_demosunda_tekrarlayan_sikayet_ve_amoksisilin_alerji_uyarisi_cikar()
+    {
+        var acik = _muayeneler.AcilMuayeneBaslat(HayvanId("Mia"), DrAhmet, "Yine kusuyor, gastrit kontrolü");
+        var asistan = new YapayZekaAsistani(new SahteYapayZeka("kullanılmamalı"), Fabrika);
+
+        Assert.Contains(asistan.KuralUyarilari(acik.Id), u => u.Tur == UyariTuru.TekrarlayanSikayet);
+        Assert.DoesNotContain(asistan.KuralUyarilari(acik.Id), u => u.Tur == UyariTuru.AlerjiCakismasi);
+
+        _muayeneler.KalemEkle(acik.Id, HizmetId("Amoksisilin-klavulanat 250 mg tablet"), adet: 10, doz: "2x1");
+
+        Assert.Contains(asistan.KuralUyarilari(acik.Id), u => u.Tur == UyariTuru.AlerjiCakismasi && u.Mesaj.Contains("amoksisilin"));
+    }
+
+    [Fact]
+    public async Task Yapay_zeka_sure_sinirini_asarsa_anlasilir_mesaj_verir()
+    {
+        var acik = _muayeneler.AcilMuayeneBaslat(HayvanId("Duman"), DrAhmet, "Topallama");
+        var asistan = new YapayZekaAsistani(new CevapVermeyenYapayZeka(), Fabrika);
+
+        var hata = await Assert.ThrowsAsync<IslemHatasiException>(() =>
+            asistan.MuayeneTaslagiHazirlaAsync(acik.Id, enFazlaBekleme: TimeSpan.FromMilliseconds(200)));
+
+        Assert.Contains("cevap vermedi", hata.Message);
+    }
+
+    /// <summary>Hiç cevap vermeyen sağlayıcı: iptal edilene kadar bekler.</summary>
+    private sealed class CevapVermeyenYapayZeka : YapayZekaServisiTemeli
+    {
+        public override string SaglayiciAdi => "Yavaş";
+        protected override string UlasilamadiMesaji => "Ulaşılamadı.";
+
+        protected override async Task<string> TamamlaAsync(string sistemMesaji, string kullaniciMesaji, bool jsonIste, CancellationToken iptal)
+        {
+            await Task.Delay(Timeout.Infinite, iptal);
+            return string.Empty;
+        }
+    }
+}

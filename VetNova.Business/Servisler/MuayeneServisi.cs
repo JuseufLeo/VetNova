@@ -59,6 +59,44 @@ public class MuayeneServisi : BaseServis<Muayene>
             return muayene;
         });
 
+    /// <summary>
+    /// Muayene ekranının açılışı: randevunun muayenesi daha önce başlatıldıysa aynı muayene döner
+    /// (ekrandan çıkıp geri gelince yazılanlar kaybolmaz), başlatılmadıysa yeni muayene açılır ve randevu "Muayenede" olur.
+    /// </summary>
+    public int RandevudanAc(int randevuId)
+    {
+        var acik = Calistir(db => db.Muayeneler.Where(m => m.RandevuId == randevuId).Select(m => (int?)m.Id).FirstOrDefault());
+        return acik ?? RandevudanBaslat(randevuId).Id;
+    }
+
+    /// <summary>
+    /// Ekrandaki alanları (vital değerler, şikayet, hekim notu, tanı, tedavi, hekim) kaydeder.
+    /// Kilo girildiyse hastanın güncel kilosu da güncellenir. Yapay zeka metinlerine dokunmaz.
+    /// </summary>
+    public void FormuKaydet(int muayeneId, MuayeneFormu form)
+        => Calistir(db =>
+        {
+            var muayene = db.Muayeneler.Include(m => m.Hayvan).FirstOrDefault(m => m.Id == muayeneId) ?? throw Bulunamadi();
+            if (!db.Veterinerler.Any(v => v.Id == form.VeterinerId))
+                throw new GecersizVeriException("Hekim", "Lütfen muayeneyi yapan hekimi seçin.");
+
+            // Doğrulamalar varlıkların property'lerinde (kapsülleme): hatalı değer GecersizVeriException fırlatır.
+            muayene.VeterinerId = form.VeterinerId;
+            muayene.Sikayet = Temiz(form.Sikayet);
+            muayene.HekimNotu = Temiz(form.HekimNotu);
+            muayene.Tani = Temiz(form.Tani);
+            muayene.Tedavi = Temiz(form.Tedavi);
+            muayene.Kilo = form.Kilo;
+            muayene.Ates = form.Ates;
+            muayene.Nabiz = form.Nabiz;
+            muayene.Solunum = form.Solunum;
+            if (form.Kilo is { } kilo)
+                muayene.Hayvan.Kilo = kilo;
+            db.SaveChanges();
+        });
+
+    private static string? Temiz(string? metin) => string.IsNullOrWhiteSpace(metin) ? null : metin.Trim();
+
     // ---------- Okuma ----------
 
     /// <summary>Muayene ekranı için tüm ayrıntılarıyla tek muayene.</summary>
