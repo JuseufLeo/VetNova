@@ -106,6 +106,36 @@ public static partial class OrnekVeriYukleyici
         };
         miaMuayene.Fatura = FaturaKes(miaMuayene, odemeOrani: 0.5m); // Kısmen ödendi: "Bekleyen ödeme" kartı için.
 
+        // DEMO: Mia'nın daha eski iki ziyareti. Biri yine kusma/mide şikayeti: bugünkü muayenede
+        // "tekrarlayan şikayet" uyarısı (40 gün ve ~5 ay önce) kesin çıksın.
+        var miaKusmaRandevu = new Randevu { Hayvan = mia, Veteriner = drAhmet, Tarih = bugun.AddDays(-150).AddHours(10), Tur = RandevuTuru.Muayene, Neden = "Kusma ve mide hassasiyeti", Durum = RandevuDurumu.Tamamlandi };
+        var miaKusmaMuayene = new Muayene
+        {
+            Hayvan = mia, Veteriner = drAhmet, Randevu = miaKusmaRandevu, Tarih = bugun.AddDays(-150).AddHours(10).AddMinutes(5),
+            Sikayet = "Kusma ve mide hassasiyeti",
+            Kilo = 4.3m, Ates = 38.7m, Nabiz = 170, Solunum = 28,
+            HekimNotu = "son 1 hafta 4-5 kez kusma, mama sonrası. karın palpasyonda mide bölgesi hafif hassas. ateş yok. mama değişimi önerildi",
+            Tani = "Hafif gastrit (beslenme kaynaklı)",
+            Tedavi = "Probiyotik macun 1x1, 5 gün; az ve sık besleme, hassas mide maması",
+            Sonuc = "10 günde düzeldi.",
+            Kalemler = { Kalem(genelMuayene), Kalem(probiyotik, 1, "1x1, 5 gün") },
+        };
+        miaKusmaMuayene.Fatura = FaturaKes(miaKusmaMuayene, odemeOrani: 1m);
+
+        var miaKontrolRandevu = new Randevu { Hayvan = mia, Veteriner = drAhmet, Tarih = bugun.AddDays(-260).AddHours(15), Tur = RandevuTuru.Muayene, Neden = "Yıllık genel kontrol", Durum = RandevuDurumu.Tamamlandi };
+        var miaKontrolMuayene = new Muayene
+        {
+            Hayvan = mia, Veteriner = drAhmet, Randevu = miaKontrolRandevu, Tarih = bugun.AddDays(-260).AddHours(15).AddMinutes(5),
+            Sikayet = "Yıllık genel kontrol",
+            Kilo = 4.4m, Ates = 38.5m, Nabiz = 168, Solunum = 26,
+            HekimNotu = "genel durum iyi, dişlerde hafif taş, kalp-akciğer normal. kilo ideal",
+            Tani = "Sağlıklı",
+            Tedavi = "Tedavi gerekmedi; diş bakımı önerildi",
+            Sonuc = "6 ay sonra kontrol.",
+            Kalemler = { Kalem(kontrol) },
+        };
+        miaKontrolMuayene.Fatura = FaturaKes(miaKontrolMuayene, odemeOrani: 1m);
+
         var pamukRandevu = new Randevu { Hayvan = pamuk, Veteriner = drElif, Tarih = bugun.AddDays(-60).AddHours(11), Tur = RandevuTuru.Asi, Neden = "RHD aşısı ve genel kontrol", Durum = RandevuDurumu.Tamamlandi };
         var pamukMuayene = new Muayene
         {
@@ -166,7 +196,7 @@ public static partial class OrnekVeriYukleyici
             // DEMO: Duman bugün yine sol arka bacakta topallamayla geldi (sıradaki hasta).
             new() { Hayvan = duman, Veteriner = drAhmet, Tarih = bugun.AddHours(10).AddMinutes(30), Tur = RandevuTuru.Muayene, Neden = "Sol arka bacakta topallama", Durum = RandevuDurumu.Geldi },
             new() { Hayvan = ekHayvanlar["Kuki"], Veteriner = drElif, Tarih = bugun.AddHours(10), Tur = RandevuTuru.Muayene, Neden = "Kanat altında şişlik", Durum = RandevuDurumu.Muayenede },
-            new() { Hayvan = mia, Veteriner = drAhmet, Tarih = bugun.AddHours(11).AddMinutes(30), Tur = RandevuTuru.Muayene, Neden = "Gastrit kontrolü" },
+            new() { Hayvan = mia, Veteriner = drAhmet, Tarih = bugun.AddHours(11).AddMinutes(30), Tur = RandevuTuru.Muayene, Neden = "Yine kusuyor, gastrit kontrolü" },
             new() { Hayvan = ekHayvanlar["Zorro"], Veteriner = drAhmet, Tarih = bugun.AddHours(13), Tur = RandevuTuru.Muayene, Neden = "Kulak kontrolü", Durum = RandevuDurumu.Iptal },
             new() { Hayvan = findik, Veteriner = drElif, Tarih = bugun.AddHours(14), Tur = RandevuTuru.Muayene, Neden = "Tüy dökülmesi" },
             new() { Hayvan = karamel, Veteriner = drAhmet, Tarih = bugun.AddHours(15).AddMinutes(30), SureDakika = 90, Tur = RandevuTuru.Operasyon, Neden = "Kısırlaştırma" },
@@ -180,6 +210,12 @@ public static partial class OrnekVeriYukleyici
             // Dün iptal edilmiş bir randevu
             new() { Hayvan = findik, Veteriner = drElif, Tarih = bugun.AddDays(-1).AddHours(13), Tur = RandevuTuru.Muayene, Neden = "Tırnak kesimi", Durum = RandevuDurumu.Iptal },
         };
+
+        // Önümüzdeki 14 gün: günde 3-5 randevu (ayrı dosyada). Demo hayvanları (Duman, Mia, Boncuk) karışmasın diye havuz dışında.
+        var gelecekHavuzu = new List<Hayvan> { limon, pamuk, findik, tosbi, karamel };
+        gelecekHavuzu.AddRange(sonIkiHafta.Hayvanlar);
+        var gelecekler = randevular.Where(r => r.Tarih.Date > bugun).ToList();
+        randevular.AddRange(GelecekIkiHaftayiOlustur(gelecekHavuzu, drAhmet, drElif, bugun, gelecekler));
 
         // ---------- Aşı kayıtları (bazıları yaklaşan, biri gecikmiş) ----------
         var asiKayitlari = new List<AsiKaydi>
@@ -203,7 +239,7 @@ public static partial class OrnekVeriYukleyici
         db.Hizmetler.AddRange(genelMuayene, kontrol, asiUygulama, rontgen, kanTahlili, gagaKesimi, pansuman, kisirlastirma, disTorpuleme,
                               karprofen, meloksikam, amoksisilin, probiyotik, aVitamini, icParazitTablet, kulakDamlasi, gozDamlasi, disParazitDamlasi);
         db.Asilar.AddRange(kuduz, karmaKopek, karmaKedi, losemi, bronsin, icParazit, rhd);
-        db.Muayeneler.AddRange(dumanEskiMuayene, miaMuayene, pamukMuayene, limonMuayene, tosbiMuayene, boncukMuayene);
+        db.Muayeneler.AddRange(dumanEskiMuayene, miaMuayene, miaKusmaMuayene, miaKontrolMuayene, pamukMuayene, limonMuayene, tosbiMuayene, boncukMuayene);
         db.Muayeneler.AddRange(sonIkiHafta.Muayeneler);
         db.Randevular.AddRange(randevular);
         db.AsiKayitlari.AddRange(asiKayitlari);

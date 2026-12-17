@@ -30,6 +30,7 @@ public static class KlinikUyarilar
     {
         ["topallama"] = ["topall", "aksa", "basamıyor", "basmıyor"],
         ["kusma"] = ["kusma", "kusuyor", "kustu"],
+        ["mide sorunu"] = ["mide", "gastrit"],
         ["ishal"] = ["ishal"],
         ["iştahsızlık"] = ["iştahsız", "yem yemiyor", "mama yemiyor"],
         ["kaşıntı"] = ["kaşıntı", "kaşınıyor"],
