@@ -339,7 +339,17 @@ public class TakvimEkrani : EkranTemeli
         }
 
         bool degisebilir = secili.Durum is RandevuDurumu.Bekliyor or RandevuDurumu.Geldi;
-        e.Menu.Items.Add(new DXMenuItem(degisebilir ? "Düzenle…" : "Ayrıntılar…", async (_, _) => await DuzenleAsync(secili)));
+        // Bugünkü açık randevunun muayenesi buradan da başlatılır (randevu "Muayenede" olur).
+        if (secili.Tarih.Date == DateTime.Today && secili.Durum is RandevuDurumu.Bekliyor or RandevuDurumu.Geldi or RandevuDurumu.Muayenede)
+        {
+            var metin = secili.Durum == RandevuDurumu.Muayenede ? "Muayeneye devam et" : "Muayeneyi başlat";
+            e.Menu.Items.Add(new DXMenuItem(metin, async (_, _) =>
+            {
+                if (FindForm() is AnaPencere pencere)
+                    await pencere.MuayeneAcAsync(randevuId: secili.Id);
+            }));
+        }
+        e.Menu.Items.Add(new DXMenuItem(degisebilir ? "Düzenle…" : "Ayrıntılar…", async (_, _) => await DuzenleAsync(secili)) { BeginGroup = e.Menu.Items.Count > 0 });
 
         // Yalnızca kurallara uygun durum geçişleri listelenir (RandevuDurumKurallari).
         bool ilk = true;

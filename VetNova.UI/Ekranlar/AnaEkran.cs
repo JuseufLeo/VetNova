@@ -141,7 +141,11 @@ public class AnaEkran : EkranTemeli
             kart.Margin = new Padding(sutun == 0 ? 0 : 7, 0, sutun == 3 ? 0 : 7, 0);
             satir.Controls.Add(kart, sutun, 0);
         }
-        _siradaki.MuayeneBaslatTiklandi += async (_, _) => await GitAsync(EkranTuru.Muayene);
+        _siradaki.MuayeneBaslatTiklandi += async (_, _) =>
+        {
+            if (FindForm() is AnaPencere pencere)
+                await pencere.MuayeneAcAsync(randevuId: _pano?.SiradakiHasta?.Id); // Randevu "Muayenede" olur
+        };
         return satir;
     }
 
@@ -222,6 +226,13 @@ public class AnaEkran : EkranTemeli
             Sutun(nameof(AkisSatiri.DurumAdi), "Durum", 110),
         });
         _gorunum.CustomDrawCell += HucreCiz;
+        // Çift tıklama: bugün gelen/bekleyen hastanın muayenesini açar (tamamlanan ve iptal olanlar açılmaz).
+        _gorunum.DoubleClick += async (_, _) =>
+        {
+            if (_gorunum.GetFocusedRow() is AkisSatiri { Durum: RandevuDurumu.Bekliyor or RandevuDurumu.Geldi or RandevuDurumu.Muayenede } satir
+                && FindForm() is AnaPencere pencere)
+                await pencere.MuayeneAcAsync(randevuId: satir.RandevuId);
+        };
         _gorunum.RowStyle += (_, e) =>
         {
             if (e.RowHandle >= 0 && _gorunum.GetRow(e.RowHandle) is AkisSatiri { Durum: RandevuDurumu.Geldi or RandevuDurumu.Muayenede })
@@ -523,6 +534,7 @@ public class AnaEkran : EkranTemeli
     /// <summary>"Bugünün akışı" tablosundaki bir satır (yalnızca ekranda gösterilecek bilgiler).</summary>
     private sealed class AkisSatiri
     {
+        public int RandevuId { get; init; }
         public DateTime Saat { get; init; }
         public string Hasta { get; init; } = string.Empty;
         public string Irk { get; init; } = string.Empty;
@@ -534,6 +546,7 @@ public class AnaEkran : EkranTemeli
 
         public static AkisSatiri Olustur(Randevu r) => new()
         {
+            RandevuId = r.Id,
             Saat = r.Tarih,
             Hasta = r.Hayvan?.Ad ?? "?",
             Irk = r.Hayvan?.Irk ?? r.Hayvan?.Tur.GorunenAd() ?? string.Empty,

@@ -152,7 +152,11 @@ public class HastaKartiGorunumu : XtraUserControl
             if (FindForm() is AnaPencere pencere)
                 await pencere.RandevuVerAsync(HayvanId); // Takvimde form bu hasta seçili açılır
         };
-        _muayeneBaslat.Click += async (_, _) => await GitAsync(EkranTuru.Muayene);
+        _muayeneBaslat.Click += async (_, _) =>
+        {
+            if (HayvanId is { } id && FindForm() is AnaPencere pencere)
+                await pencere.MuayeneAcAsync(hayvanId: id); // Bugünkü randevusu varsa o, yoksa acil muayene
+        };
 
         satir.Controls.Add(_geri, 0, 0);
         satir.Controls.Add(_baslik, 1, 0);

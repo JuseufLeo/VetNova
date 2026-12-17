@@ -52,7 +52,7 @@ public class AnaPencere : XtraForm
             [EkranTuru.AnaEkran] = () => new AnaEkran(),
             [EkranTuru.Hastalar] = () => new HastalarEkrani(),
             [EkranTuru.Takvim] = () => new TakvimEkrani(),
-            [EkranTuru.Muayene] = () => new HazirlaniyorEkrani("Muayene", "Vital değerler, hekim notu ve yapay zeka asistanı burada olacak."),
+            [EkranTuru.Muayene] = () => new MuayeneEkrani(),
             [EkranTuru.Asilar] = () => new HazirlaniyorEkrani("Aşılar ve hatırlatmalar", "Aşısı yaklaşan hayvanlar ve sahiplerine hatırlatma mesajları burada olacak."),
             [EkranTuru.Faturalar] = () => new HazirlaniyorEkrani("Faturalar", "Faturalar ve bekleyen ödemeler burada olacak."),
             [EkranTuru.Raporlar] = () => new HazirlaniyorEkrani("Raporlar", "Muayene ve fatura PDF raporları burada olacak."),
@@ -118,6 +118,29 @@ public class AnaPencere : XtraForm
         Refresh(); // Form açılmadan önce takvim çizilsin (arkada eski ekran görünmesin)
         if (_ekranlar.Getir(EkranTuru.Takvim) is TakvimEkrani takvim)
             await takvim.YeniRandevuAsync(hayvanId);
+    }
+
+    /// <summary>
+    /// Muayene ekranına geçer ve muayeneyi açar: <paramref name="randevuId"/> verilirse o randevunun muayenesi
+    /// (randevu "Muayenede" olur), <paramref name="hayvanId"/> verilirse hastanın bugünkü randevusu ya da acil muayene.
+    /// </summary>
+    public async Task MuayeneAcAsync(int? randevuId = null, int? hayvanId = null)
+    {
+        await GosterAsync(EkranTuru.Muayene);
+        if (_ekranlar.Getir(EkranTuru.Muayene) is not MuayeneEkrani muayene)
+            return;
+        if (randevuId is not null)
+            await muayene.RandevudanAcAsync(randevuId.Value);
+        else if (hayvanId is not null)
+            await muayene.HastaIcinAcAsync(hayvanId.Value);
+    }
+
+    /// <summary>Hastalar ekranına geçip hastanın kartını açar (muayene ekranındaki "Tüm geçmiş").</summary>
+    public async Task HastaKartiniAcAsync(int hayvanId)
+    {
+        await GosterAsync(EkranTuru.Hastalar);
+        if (_ekranlar.Getir(EkranTuru.Hastalar) is HastalarEkrani hastalar)
+            await hastalar.KartiAcAsync(hayvanId);
     }
 
     private AccordionControl MenuOlustur()
