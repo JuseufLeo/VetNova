@@ -21,6 +21,34 @@ public class YapayZekaTestleri
     }
 
     [Fact]
+    public async Task Hasta_ozeti_istemi_sahibin_kisisel_bilgilerini_ve_mikrocipi_icermez()
+    {
+        var (bugun, gecmis) = Senaryolar.Duman();
+        var hayvan = bugun.Hayvan;
+        hayvan.Muayeneler = [.. gecmis];
+        var yz = new SahteYapayZeka("Duman iyi durumda.");
+
+        await yz.HastaOzetiAsync(hayvan);
+
+        var gonderilen = yz.SonSistemMesaji + yz.SonKullaniciMesaji;
+        Assert.Contains("Golden Retriever", gonderilen);
+        foreach (var kisisel in new[] { "Can Yıldız", "0555", "example.com", "Lale Sok", "900123456789001" })
+            Assert.DoesNotContain(kisisel, gonderilen);
+    }
+
+    [Fact]
+    public async Task Hasta_ozeti_kilo_ve_dogum_tarihi_bosken_de_hazirlanir()
+    {
+        var hayvan = new Hayvan { Ad = "Tosbi", Tur = HayvanTuru.Surungen, Kilo = null, DogumTarihi = null };
+        var yz = new SahteYapayZeka("Tosbi için kayıt az.");
+
+        var ozet = await yz.HastaOzetiAsync(hayvan);
+
+        Assert.Equal("Tosbi için kayıt az.", ozet);
+        Assert.DoesNotContain("Kilo:", yz.SonKullaniciMesaji);
+    }
+
+    [Fact]
     public async Task Istem_hastayi_gecmis_ziyareti_ve_kural_uyarisini_icerir()
     {
         var (bugun, gecmis) = Senaryolar.Duman();
