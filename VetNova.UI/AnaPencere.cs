@@ -197,8 +197,11 @@ public class AnaPencere : XtraForm
 
     private void MenuOgesiEkle(AccordionControl menu, EkranTuru tur, string ad, SvgImage simge)
     {
-        // Metin boş: menü yalnızca simge gösterir; ekranın adı fareyle üzerine gelince ipucu (Hint) olarak çıkar.
-        var oge = new AccordionControlElement(ElementStyle.Item) { Text = string.Empty, Hint = ad };
+        // Metin boş: menü yalnızca simge gösterir; ekranın adı fareyle üzerine gelince ipucu olarak çıkar.
+        // (Hint yalnızca kesilen yazılarda görünür; bu yüzden her öğeye ayrıca SuperTip ipucu verilir.)
+        var ipucu = new SuperToolTip();
+        ipucu.Items.AddTitle(ad);
+        var oge = new AccordionControlElement(ElementStyle.Item) { Text = string.Empty, Hint = ad, SuperTip = ipucu };
         oge.ImageOptions.SvgImage = simge;
         oge.ImageOptions.SvgImageSize = new Size(SimgeBoyutu, SimgeBoyutu);
         menu.Elements.Add(oge);
