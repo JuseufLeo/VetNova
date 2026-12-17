@@ -68,30 +68,35 @@ public class Hayvan : BaseEntity
     public List<AsiKaydi> AsiKayitlari { get; set; } = new();
 
     /// <summary>Tam yıl olarak yaş. Doğum tarihi bilinmiyorsa null döner.</summary>
-    public int? Yas(DateTime? bugun = null)
+    public int? Yas(DateTime? bugun = null) => YasHesapla(DogumTarihi, bugun);
+
+    /// <summary>Ekranda gösterilecek yaş: "3 yaş", 1 yaşından küçükse "5 aylık", bilinmiyorsa "Bilinmiyor".</summary>
+    public string YasMetni(DateTime? bugun = null) => YasMetniHesapla(DogumTarihi, bugun);
+
+    /// <summary>Hayvan nesnesi olmadan da (ör. hasta listesindeki satır) aynı kuralla yaş hesaplanabilsin diye statik.</summary>
+    public static int? YasHesapla(DateTime? dogumTarihi, DateTime? bugun = null)
     {
-        if (DogumTarihi is null)
+        if (dogumTarihi is null)
             return null;
 
         var gun = (bugun ?? DateTime.Today).Date;
-        var dogum = DogumTarihi.Value.Date;
+        var dogum = dogumTarihi.Value.Date;
         int yas = gun.Year - dogum.Year;
         if (dogum > gun.AddYears(-yas))
             yas--;
         return yas;
     }
 
-    /// <summary>Ekranda gösterilecek yaş: "3 yaş", 1 yaşından küçükse "5 aylık", bilinmiyorsa "Bilinmiyor".</summary>
-    public string YasMetni(DateTime? bugun = null)
+    public static string YasMetniHesapla(DateTime? dogumTarihi, DateTime? bugun = null)
     {
-        var yas = Yas(bugun);
+        var yas = YasHesapla(dogumTarihi, bugun);
         if (yas is null)
             return "Bilinmiyor";
         if (yas >= 1)
             return $"{yas} yaş";
 
         var gun = (bugun ?? DateTime.Today).Date;
-        var dogum = DogumTarihi!.Value.Date;
+        var dogum = dogumTarihi!.Value.Date;
         int ay = (gun.Year - dogum.Year) * 12 + gun.Month - dogum.Month;
         if (gun.Day < dogum.Day)
             ay--;

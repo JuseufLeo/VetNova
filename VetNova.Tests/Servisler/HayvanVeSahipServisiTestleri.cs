@@ -78,6 +78,87 @@ public class HayvanVeSahipServisiTestleri : VeritabaniTestiTemeli
     }
 
     [Fact]
+    public void Hasta_listesi_sahip_ve_ziyaret_bilgisiyle_gelir()
+    {
+        var duman = Assert.Single(_hayvanlar.HastaListesi("Duman"));
+
+        Assert.Equal("Can Yıldız", duman.SahipAdi);
+        Assert.Equal("Golden Retriever", duman.IrkVeyaTur);
+        Assert.True(duman.ZiyaretSayisi >= 1);
+        Assert.NotNull(duman.SonZiyaret);
+    }
+
+    [Theory]
+    [InlineData("duman")]          // Küçük harfle hayvan adı
+    [InlineData("CAN YILDIZ")]     // Büyük harfle, Türkçe I/ı ile sahip adı
+    [InlineData("0555 000 20 01")] // Sahibin telefonu
+    [InlineData("900123456789001")] // Mikroçip numarası
+    public void Hasta_listesinde_ad_sahip_telefon_ve_mikrocipe_gore_aranir(string arama)
+        => Assert.Contains(_hayvanlar.HastaListesi(arama), s => s.Ad == "Duman");
+
+    [Fact]
+    public void Hasta_listesi_aramasiz_tum_hastalari_ada_gore_sirali_getirir()
+    {
+        var liste = _hayvanlar.HastaListesi();
+
+        Assert.Equal(Bul(db => db.Hayvanlar.Count()), liste.Count);
+        Assert.Equal(liste.Select(s => s.Ad).OrderBy(a => a, StringComparer.Create(new("tr-TR"), true)), liste.Select(s => s.Ad));
+    }
+
+    [Fact]
+    public void Hasta_karti_sahibin_diger_hayvanlarini_ve_ziyaret_turunu_getirir()
+    {
+        var mia = _hayvanlar.HastaKartiGetir(HayvanId("Mia"));
+
+        Assert.Contains(mia.Sahip.Hayvanlar, h => h.Ad == "Limon");
+        Assert.Contains(mia.Muayeneler, m => m.Randevu is not null);
+    }
+
+    [Fact]
+    public void Hasta_karti_bilgileri_bos_kilo_ve_dogum_tarihinde_hata_vermez()
+    {
+        var bilgi = new HastaKartiBilgileri(new Hayvan { Ad = "Tosbi", Tur = HayvanTuru.Surungen });
+
+        Assert.Equal("—", bilgi.KiloMetni);
+        Assert.Equal("Bilinmiyor", bilgi.YasMetni);
+        Assert.Equal("—", bilgi.SonZiyaretMetni);
+        Assert.Equal("Henüz ziyaret yok", bilgi.SonZiyaretAciklamasi);
+        Assert.Contains("Yaş bilinmiyor", bilgi.KimlikSatiri);
+        Assert.Empty(bilgi.AsiUyarilari);
+    }
+
+    [Fact]
+    public void Hasta_karti_gecikmis_ve_yaklasan_asilari_once_gecikmis_olarak_siralar()
+    {
+        var bugun = new DateTime(2026, 12, 17);
+        var kuduz = new Asi { Id = 1, Ad = "Kuduz", TekrarGun = 365 };
+        var karma = new Asi { Id = 2, Ad = "Karma aşı", TekrarGun = 365 };
+        var bronsin = new Asi { Id = 3, Ad = "Bronşin", TekrarGun = 180 };
+        var hayvan = new Hayvan
+        {
+            Ad = "Duman", Kilo = 32.4m, DogumTarihi = new DateTime(2021, 3, 14),
+            AsiKayitlari =
+            [
+                new() { AsiId = 1, Asi = kuduz, UygulamaTarihi = bugun.AddDays(-350), SonrakiTarih = bugun.AddDays(15) },
+                new() { AsiId = 2, Asi = karma, UygulamaTarihi = bugun.AddDays(-370), SonrakiTarih = bugun.AddDays(-5) },
+                new() { AsiId = 3, Asi = bronsin, UygulamaTarihi = bugun.AddDays(-30), SonrakiTarih = bugun.AddDays(150) }, // Uzak: uyarı yok
+                // Eski kuduz dozu: daha yeni kayıt olduğu için dikkate alınmaz.
+                new() { AsiId = 1, Asi = kuduz, UygulamaTarihi = bugun.AddDays(-800), SonrakiTarih = bugun.AddDays(-435) },
+            ],
+            Muayeneler = [new() { Tarih = bugun.AddDays(-42) }, new() { Tarih = bugun.AddDays(-100) }],
+        };
+
+        var bilgi = new HastaKartiBilgileri(hayvan, bugun);
+
+        Assert.Equal(["Karma aşı: 5 gün gecikti", "Kuduz: 15 gün kaldı"], bilgi.AsiUyarilari.Select(u => u.Metin));
+        Assert.True(bilgi.AsiUyarilari[0].Gecikmis);
+        Assert.Equal("32,4 kg", bilgi.KiloMetni);
+        Assert.Equal("5 yaş", bilgi.YasMetni);
+        Assert.Equal("42 gün önce", bilgi.SonZiyaretAciklamasi);
+        Assert.Equal(2, bilgi.ZiyaretSayisi);
+    }
+
+    [Fact]
     public void Telefonu_olmayan_sahip_eklenemez()
     {
         var hata = Assert.Throws<GecersizVeriException>(() => _sahipler.Ekle(new Sahip { AdSoyad = "Telefonsuz Kişi" }));
