@@ -89,7 +89,7 @@ public class HastaKartiBilgileri
 
         cumleler.Add(string.IsNullOrWhiteSpace(Hayvan.Alerjiler) ? "Kayıtlı alerjisi yok." : $"Alerji: {Hayvan.Alerjiler}.");
         cumleler.Add(AsiUyarilari.Count == 0
-            ? "Yaklaşan veya gecikmiş aşısı yok."
+            ? (Hayvan.AsiKayitlari.Count == 0 ? "Aşı kaydı yok." : "Yaklaşan veya gecikmiş aşısı yok.")
             : string.Join(" ", AsiUyarilari.Select(u => u.Metin + ".")));
         return string.Join(" ", cumleler);
     }

@@ -65,8 +65,13 @@ public class ProfilKarti : KartPaneli
             etiketler.Add(($"⚠ Alerji: {hayvan.Alerjiler}", Color.White, Tema.Mercan));
         foreach (var uyari in _bilgi.AsiUyarilari)
             etiketler.Add((uyari.Metin, uyari.Gecikmis ? Tema.Mercan : Tema.Sari, uyari.Gecikmis ? Color.White : Tema.KoyuMetin));
-        if (etiketler.Count == 0)
-            etiketler.Add(("Alerji kaydı yok · aşıları güncel", Color.FromArgb(70, 255, 255, 255), Color.White));
+        // Uyarı yoksa durum yazılır. Hiç aşı kaydı olmayan hayvana "aşıları güncel" denmez (yanıltıcı olur).
+        if (_bilgi.AsiUyarilari.Count == 0)
+        {
+            var asiDurumu = hayvan.AsiKayitlari.Count == 0 ? "Aşı kaydı yok" : "Aşıları güncel";
+            var metin = etiketler.Count == 0 ? $"Alerji kaydı yok · {asiDurumu}" : asiDurumu;
+            etiketler.Add((metin, Color.FromArgb(70, 255, 255, 255), Color.White));
+        }
 
         int ex = x;
         for (int i = 0; i < etiketler.Count; i++)
