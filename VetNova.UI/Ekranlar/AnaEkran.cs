@@ -7,6 +7,7 @@ using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
 using VetNova.Business;
 using VetNova.Entities;
+using static VetNova.UI.Arayuz;
 
 namespace VetNova.UI;
 
@@ -206,24 +207,7 @@ public class AnaEkran : EkranTemeli
     {
         _tablo.MainView = _gorunum;
         _tablo.ViewCollection.Add(_gorunum);
-        _gorunum.OptionsBehavior.Editable = false;
-        _gorunum.OptionsView.ShowGroupPanel = false;
-        _gorunum.OptionsView.ShowIndicator = false;
-        _gorunum.OptionsView.ShowVerticalLines = DefaultBoolean.False;
-        _gorunum.OptionsView.ShowHorizontalLines = DefaultBoolean.True;
-        _gorunum.OptionsView.ColumnAutoWidth = true;
-        _gorunum.OptionsCustomization.AllowGroup = false;
-        _gorunum.OptionsCustomization.AllowColumnMoving = false;
-        _gorunum.OptionsSelection.EnableAppearanceFocusedCell = false;
-        _gorunum.FocusRectStyle = DrawFocusRectStyle.None;
-        _gorunum.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
-        _gorunum.Appearance.HeaderPanel.Font = new Font("Segoe UI Semibold", 9.5f);
-        _gorunum.Appearance.HeaderPanel.ForeColor = Tema.GriMetin;
-        _gorunum.Appearance.Row.Font = new Font("Segoe UI", 10f);
-        _gorunum.Appearance.Row.ForeColor = Tema.KoyuMetin;
-        _gorunum.Appearance.FocusedRow.BackColor = Color.FromArgb(244, 242, 255);
-        _gorunum.Appearance.FocusedRow.ForeColor = Tema.KoyuMetin;
-        _gorunum.Appearance.HideSelectionRow.BackColor = Color.FromArgb(244, 242, 255);
+        TabloyuBicimle(_gorunum);
 
         _gorunum.Columns.AddRange(new[]
         {
@@ -266,10 +250,7 @@ public class AnaEkran : EkranTemeli
             g.FillRectangle(new SolidBrush(SatirZemini(e)), e.Bounds);
             int kutu = Math.Min(32, e.Bounds.Height - 8);
             var kutuAlani = new Rectangle(e.Bounds.X + 4, e.Bounds.Y + (e.Bounds.Height - kutu) / 2, kutu, kutu);
-            var (zemin, simgeRengi) = TurRenkleri(satir.Tur);
-            Cizim.YuvarlakDoldur(g, kutuAlani, 8, zemin);
-            using (var simge = Cizim.SimgeResmi(Simgeler.Hastalar, kutu - 14, simgeRengi))
-                g.DrawImage(simge, kutuAlani.X + 7, kutuAlani.Y + 7);
+            HayvanSimgesiCiz(g, kutuAlani, satir.Tur);
 
             int x = kutuAlani.Right + 10;
             var ust = new Rectangle(x, e.Bounds.Y + 4, e.Bounds.Right - x, e.Bounds.Height / 2 - 2);
@@ -297,15 +278,6 @@ public class AnaEkran : EkranTemeli
     private Color SatirZemini(DevExpress.XtraGrid.Views.Base.RowCellCustomDrawEventArgs e)
         => e.RowHandle == _gorunum.FocusedRowHandle || _gorunum.GetRow(e.RowHandle) is AkisSatiri { Durum: RandevuDurumu.Geldi or RandevuDurumu.Muayenede }
             ? Color.FromArgb(244, 242, 255) : Color.White;
-
-    private static (Color Zemin, Color Simge) TurRenkleri(HayvanTuru tur) => tur switch
-    {
-        HayvanTuru.Kedi => (Color.FromArgb(253, 228, 224), Tema.Mercan),
-        HayvanTuru.Kopek => (Color.FromArgb(236, 233, 255), Tema.Mor),
-        HayvanTuru.Kus => (Color.FromArgb(221, 240, 251), Color.FromArgb(30, 130, 200)),
-        HayvanTuru.Tavsan => (Color.FromArgb(253, 232, 243), Color.FromArgb(200, 70, 140)),
-        _ => (Color.FromArgb(226, 247, 241), Color.FromArgb(16, 135, 107)),
-    };
 
     private static (Color Zemin, Color Yazi) DurumRenkleri(RandevuDurumu durum) => durum switch
     {
@@ -542,29 +514,6 @@ public class AnaEkran : EkranTemeli
     {
         if (FindForm() is AnaPencere pencere)
             await pencere.GosterAsync(tur);
-    }
-
-    /// <param name="tekSatir">true: başlık gibi kısa yazılar tek satırda, yazı genişliğinde durur (alt satıra kırılmaz).</param>
-    private static LabelControl Etiket(string metin, float punto, FontStyle stil, Color renk, bool tekSatir = false)
-    {
-        var etiket = new LabelControl { Text = metin, AutoSizeMode = tekSatir ? LabelAutoSizeMode.Default : LabelAutoSizeMode.Vertical };
-        etiket.Appearance.Font = new Font("Segoe UI", punto, stil);
-        etiket.Appearance.ForeColor = renk;
-        etiket.Appearance.Options.UseFont = true;
-        etiket.Appearance.Options.UseForeColor = true;
-        return etiket;
-    }
-
-    private static SimpleButton AnaDugme(string metin)
-    {
-        var dugme = new SimpleButton { Text = metin, Height = 36, Width = 160 };
-        dugme.Appearance.BackColor = Tema.Mor;
-        dugme.Appearance.ForeColor = Color.White;
-        dugme.Appearance.Font = new Font("Segoe UI Semibold", 10f);
-        dugme.Appearance.Options.UseBackColor = true;
-        dugme.Appearance.Options.UseForeColor = true;
-        dugme.Appearance.Options.UseFont = true;
-        return dugme;
     }
 
     /// <summary>"Bugünün akışı" tablosundaki bir satır (yalnızca ekranda gösterilecek bilgiler).</summary>
