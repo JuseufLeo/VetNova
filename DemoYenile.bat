@@ -7,11 +7,11 @@ rem  "Hayir" derseniz hicbir sey degismez, uygulama normal acilir.
 rem ============================================================
 cd /d "%~dp0"
 echo VetNova derleniyor, lutfen bekleyin...
-dotnet build VetNova.sln -nologo -v q
+dotnet build VetNova.sln -c Release -nologo -v q
 if errorlevel 1 (
   echo.
   echo Derleme basarisiz oldu. VetNova acik ise kapatip tekrar deneyin.
   pause
   exit /b 1
 )
-start "" "VetNova.UI\bin\Debug\net10.0-windows\VetNova.UI.exe" --demo-yenile
+start "" "VetNova.UI\bin\Release\net10.0-windows\VetNova.UI.exe" --demo-yenile
