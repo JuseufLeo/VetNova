@@ -72,7 +72,7 @@ public class FaturalarEkrani : EkranTemeli
     private readonly SpinEdit _odemeTutari = new();
     private readonly SimpleButton _odemeAl = AnaDugme("Ödeme al");
     private readonly LabelControl _bilgi = Etiket(string.Empty, 9.5f, FontStyle.Regular, Color.FromArgb(16, 135, 107), tekSatir: true);
-    private readonly SimpleButton _pdf = IkincilDugme("PDF oluştur", 140);
+    private readonly SimpleButton _pdf = CerceveliDugme("PDF oluştur", 140);
 
     private int _listeYuklemeNo, _detayYuklemeNo;
     private int? _seciliId;
@@ -571,6 +571,7 @@ public class FaturalarEkrani : EkranTemeli
         {
             sutun.AppearanceCell.TextOptions.HAlignment = HorzAlignment.Far;
             sutun.AppearanceHeader.TextOptions.HAlignment = HorzAlignment.Far;
+            sutun.AppearanceHeader.Options.UseTextOptions = true; // Başlık da rakamlar gibi sağa yaslansın.
         }
         return sutun;
     }

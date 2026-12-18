@@ -37,6 +37,37 @@ internal static class Arayuz
     public static SimpleButton IkincilDugme(string metin, int genislik = 110)
         => Dugme(metin, Color.White, Tema.KoyuMetin, genislik);
 
+    /// <summary>
+    /// Beyaz zeminli, ince mor kenarlıklı, mor yazılı buton (ör. "PDF oluştur"). Ana düğmenin yanında ikincil işlem olduğu belli olur.
+    /// WXI teması düğme kenarlık rengini kullanmadığı için kenarlık, tema çizdikten sonra üstüne çizilir.
+    /// </summary>
+    public static SimpleButton CerceveliDugme(string metin, int genislik = 140)
+    {
+        var dugme = Dugme(metin, Color.White, Tema.Mor, genislik);
+        dugme.Paint += (_, e) =>
+        {
+            float olcek = dugme.DeviceDpi / 96f;
+            var alan = new RectangleF(0.5f, 0.5f, dugme.Width - 1.5f, dugme.Height - 1.5f);
+            using var kalem = new Pen(dugme.Enabled ? Tema.Mor : Color.FromArgb(205, 205, 215), MathF.Max(1f, olcek));
+            using var yol = YuvarlakDikdortgen(alan, 4f * olcek);
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            e.Graphics.DrawPath(kalem, yol);
+        };
+        return dugme;
+    }
+
+    private static System.Drawing.Drawing2D.GraphicsPath YuvarlakDikdortgen(RectangleF r, float yaricap)
+    {
+        float d = yaricap * 2;
+        var yol = new System.Drawing.Drawing2D.GraphicsPath();
+        yol.AddArc(r.X, r.Y, d, d, 180, 90);
+        yol.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        yol.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        yol.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        yol.CloseFigure();
+        return yol;
+    }
+
     /// <summary>Açık mor zeminli buton (ör. "Randevu ver").</summary>
     public static SimpleButton AcikDugme(string metin, int genislik = 130)
         => Dugme(metin, AcikMor, Tema.Mor, genislik);
