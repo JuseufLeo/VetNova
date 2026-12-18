@@ -14,6 +14,9 @@ public class MuayeneTaslagi
 
     /// <summary>Taslağı hangi sağlayıcının hazırladığı (ekranda ve raporda belirtmek için).</summary>
     public string Saglayici { get; init; } = string.Empty;
+
+    /// <summary>Ekranda cevabın yanında görünen kısa kaynak: "Yerel yapay zeka" ya da "Gemini (yedek)".</summary>
+    public string Kaynak { get; init; } = string.Empty;
 }
 
 public enum UyariTuru

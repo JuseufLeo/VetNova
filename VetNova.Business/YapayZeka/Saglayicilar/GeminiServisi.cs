@@ -19,7 +19,13 @@ public class GeminiServisi : YapayZekaServisiTemeli
     private readonly HttpClient _http;
     private readonly string _model;
 
-    public GeminiServisi(string anahtar, string model, TimeSpan zamanAsimi)
+    public GeminiServisi(string anahtar, string model, TimeSpan zamanAsimi) : this(anahtar, model, zamanAsimi, null)
+    {
+    }
+
+    /// <param name="baglanti">Testler internete çıkmadan cevap vermek için sahte bağlantı verir; verilmezse gerçek HTTP kullanılır.</param>
+    /// <remarks>Gizlilik: anahtar yalnızca istek başlığına yazılır; hiçbir mesaja, günlüğe veya hata metnine eklenmez.</remarks>
+    public GeminiServisi(string anahtar, string model, TimeSpan zamanAsimi, HttpMessageHandler? baglanti)
     {
         if (string.IsNullOrWhiteSpace(anahtar))
             throw new IslemHatasiException(
@@ -28,11 +34,13 @@ public class GeminiServisi : YapayZekaServisiTemeli
             throw new IslemHatasiException("Gemini modeli seçilmemiş. appsettings.Local.json içindeki \"GeminiModeli\" alanını doldurun.");
 
         _model = model.Trim();
-        _http = new HttpClient { BaseAddress = new Uri("https://generativelanguage.googleapis.com/"), Timeout = zamanAsimi };
+        _http = new HttpClient(baglanti ?? new HttpClientHandler()) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/"), Timeout = zamanAsimi };
         _http.DefaultRequestHeaders.Add("x-goog-api-key", anahtar.Trim());
     }
 
     public override string SaglayiciAdi => $"Gemini ({_model})";
+
+    public override string KaynakEtiketi => "Gemini";
 
     protected override string UlasilamadiMesaji => "Gemini'ye ulaşılamadı. İnternet bağlantınızı kontrol edin.";
 

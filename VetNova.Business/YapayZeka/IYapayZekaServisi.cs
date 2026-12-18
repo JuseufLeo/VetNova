@@ -12,6 +12,9 @@ public interface IYapayZekaServisi
     /// <summary>Ekranda gösterilecek ad (ör. "Ollama (model-adı)").</summary>
     string SaglayiciAdi { get; }
 
+    /// <summary>Ekranda cevabın yanında görünen kısa kaynak adı (ör. "Yerel yapay zeka", "Gemini").</summary>
+    string KaynakEtiketi { get; }
+
     /// <summary>
     /// Uygulama açılırken arka planda çağrılır: yerel modeli belleğe önceden yükler ("ısıtma"),
     /// böylece hekimin ilk isteği beklemez. Bulut sağlayıcılarda bir şey yapmaz. Hata fırlatmaz.

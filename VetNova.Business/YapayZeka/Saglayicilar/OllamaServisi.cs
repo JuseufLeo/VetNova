@@ -29,12 +29,14 @@ public class OllamaServisi : YapayZekaServisiTemeli
 
     public override string SaglayiciAdi => $"Ollama ({_model})";
 
+    public override string KaynakEtiketi => "Yerel yapay zeka";
+
     protected override string UlasilamadiMesaji =>
         $"Ollama'ya ulaşılamadı ({_adres}). Ollama uygulamasının açık olduğundan emin olun.";
 
-    // Ollama bir modeli varsayılan olarak 5 dakika kullanılmazsa bellekten atar; tekrar yüklemek ~30-40 sn sürer.
-    // Demoda adımlar arasında bekleme olabileceği için model 60 dakika bellekte tutulur.
-    private const string BellekteTutma = "60m";
+    // Ollama bir modeli varsayılan olarak 5 dakika kullanılmazsa bellekten atar. Yeniden yüklemek disk ısınmışken
+    // ~12 sn, bilgisayar yeni açıldığında ~80 sn sürer. Sunum boyunca bellekte kalsın diye 3 saat tutulur.
+    private const string BellekteTutma = "3h";
 
     // Yeni modeller cevap vermeden önce uzun bir "düşünme" metni üretebilir; bu iş için gereksiz ve çok yavaş.
     // Düşünmeyi desteklemeyen bir model "think" ayarını reddederse bir daha göndermeyiz.

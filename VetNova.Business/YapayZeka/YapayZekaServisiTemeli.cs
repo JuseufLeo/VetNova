@@ -12,6 +12,9 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
 {
     public abstract string SaglayiciAdi { get; }
 
+    /// <summary>Cevabın yanında ekranda görünen kısa kaynak adı. Varsayılan: sağlayıcı adı.</summary>
+    public virtual string KaynakEtiketi => SaglayiciAdi;
+
     /// <summary>Varsayılan: hazırlık gerekmez (bulut sağlayıcılar). Yerel sağlayıcılar modeli belleğe yüklemek için ezer.</summary>
     public virtual Task HazirlaAsync(CancellationToken iptal = default) => Task.CompletedTask;
 
@@ -35,7 +38,7 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
         var cevap = await GuvenliTamamlaAsync(
             IstemSablonlari.NotSistemMesaji,
             IstemSablonlari.NotKullaniciMesaji(muayene, gecmisMuayeneler, kuralUyarilari),
-            jsonIste: true, iptal).ConfigureAwait(false);
+            jsonIste: true, new KisiselBilgiMaskesi([muayene.Hayvan.Sahip], [muayene.Hayvan]), iptal).ConfigureAwait(false);
 
         var (tibbiKayit, sahipMesaji, yzUyarilari) = CevapCozucu.NotCevabi(cevap, SaglayiciAdi);
 
@@ -49,6 +52,7 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
                     .Select(u => new KlinikUyari { Tur = UyariTuru.Diger, Mesaj = u, KuralKaynakli = false }))
                 .ToList(),
             Saglayici = SaglayiciAdi,
+            Kaynak = KaynakEtiketi,
         };
     }
 
@@ -57,7 +61,7 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
         var cevap = await GuvenliTamamlaAsync(
             IstemSablonlari.HastaOzetiSistemMesaji,
             IstemSablonlari.HastaOzetiKullaniciMesaji(hastaKarti, DateTime.Today),
-            jsonIste: false, iptal).ConfigureAwait(false);
+            jsonIste: false, new KisiselBilgiMaskesi([hastaKarti.Sahip], [hastaKarti]), iptal).ConfigureAwait(false);
         return MesajBicimleyici.ParazitIfadesiniDuzelt(CevapCozucu.DuzMetin(cevap));
     }
 
@@ -66,7 +70,9 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
         var cevap = await GuvenliTamamlaAsync(
             IstemSablonlari.GunOzetiSistemMesaji,
             IstemSablonlari.GunOzetiKullaniciMesaji(pano, DateTime.Today),
-            jsonIste: false, iptal).ConfigureAwait(false);
+            jsonIste: false,
+            new KisiselBilgiMaskesi(pano.BugununAkisi.Select(r => r.Hayvan?.Sahip), pano.BugununAkisi.Select(r => r.Hayvan)),
+            iptal).ConfigureAwait(false);
         return MesajBicimleyici.ParazitIfadesiniDuzelt(CevapCozucu.DuzMetin(cevap));
     }
 
@@ -82,19 +88,24 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
         var cevap = await GuvenliTamamlaAsync(
             IstemSablonlari.AsiHatirlatmaSistemMesaji,
             IstemSablonlari.AsiHatirlatmaKullaniciMesaji(kayitlar, bugun),
-            jsonIste: false, iptal).ConfigureAwait(false);
+            jsonIste: false,
+            new KisiselBilgiMaskesi(kayitlar.Select(k => k.Hayvan.Sahip), kayitlar.Select(k => k.Hayvan)),
+            iptal).ConfigureAwait(false);
 
         var govde = MesajBicimleyici.ParazitIfadesiniDuzelt(CevapCozucu.DuzMetin(cevap));
         return MesajBicimleyici.Tamamla(govde, kayitlar[0].Hayvan.Sahip?.AdSoyad, MesajBicimleyici.KlinikImzasi);
     }
 
-    /// <summary>İsteği gönderir; ağ, süre aşımı ve okuma hatalarını anlaşılır Türkçe mesaja çevirir.</summary>
-    private async Task<string> GuvenliTamamlaAsync(string sistem, string kullanici, bool jsonIste, CancellationToken iptal)
+    /// <summary>
+    /// İsteği gönderir; ağ, süre aşımı ve okuma hatalarını anlaşılır Türkçe mesaja çevirir.
+    /// Gizlilik: göndermeden hemen önce metindeki sahip bilgileri (ad, telefon, e-posta, adres, mikroçip) maskelenir.
+    /// </summary>
+    private async Task<string> GuvenliTamamlaAsync(string sistem, string kullanici, bool jsonIste, KisiselBilgiMaskesi maske, CancellationToken iptal)
     {
         string cevap;
         try
         {
-            cevap = await TamamlaAsync(sistem, kullanici, jsonIste, iptal).ConfigureAwait(false);
+            cevap = await TamamlaAsync(sistem, maske.Uygula(kullanici), jsonIste, iptal).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (iptal.IsCancellationRequested)
         {
