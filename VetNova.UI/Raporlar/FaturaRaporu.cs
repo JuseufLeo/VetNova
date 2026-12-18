@@ -123,16 +123,25 @@ public static class FaturaRaporu
         bant.Controls.Add(new XRLine { BoundsF = new RectangleF(0, 96, Genislik, 4), ForeColor = Mor, LineWidth = 2 });
 
         float kutuGenisligi = (Genislik - 20) / 2;
-        bant.Controls.Add(BilgiKutusu("SAHİP", 0, 112, kutuGenisligi,
+        string?[] sahip =
+        [
             f.SahipAdi,
             string.IsNullOrWhiteSpace(f.SahipTelefon) ? null : $"Tel: {f.SahipTelefon}",
-            f.SahipAdres));
-
-        var hasta = string.IsNullOrWhiteSpace(f.Irk) ? $"{f.HastaAdi} ({f.HastaTuru})" : $"{f.HastaAdi} ({f.HastaTuru}, {f.Irk})";
-        bant.Controls.Add(BilgiKutusu("HASTA", kutuGenisligi + 20, 112, kutuGenisligi,
-            hasta,
+            f.SahipAdres,
+        ];
+        var hastaAdi = string.IsNullOrWhiteSpace(f.Irk) ? $"{f.HastaAdi} ({f.HastaTuru})" : $"{f.HastaAdi} ({f.HastaTuru}, {f.Irk})";
+        string?[] hasta =
+        [
+            hastaAdi,
             $"Muayene: {f.MuayeneTarihi.ToString("dd.MM.yyyy", Turkce)} · {f.HekimAdi}",
-            string.IsNullOrWhiteSpace(f.Sikayet) ? null : $"Şikayet: {f.Sikayet}"));
+            string.IsNullOrWhiteSpace(f.Sikayet) ? null : $"Şikayet: {f.Sikayet}",
+        ];
+
+        // İki kutu her zaman aynı boyda: içeriği uzun olanın yüksekliği ikisine de verilir.
+        float kutuYuksekligi = Math.Max(KutuEnAzYukseklik,
+            Math.Max(KutuIcerikYuksekligi(kutuGenisligi, sahip), KutuIcerikYuksekligi(kutuGenisligi, hasta)));
+        bant.Controls.Add(BilgiKutusu("SAHİP", 0, 112, kutuGenisligi, kutuYuksekligi, sahip));
+        bant.Controls.Add(BilgiKutusu("HASTA", kutuGenisligi + 20, 112, kutuGenisligi, kutuYuksekligi, hasta));
         return bant;
     }
 
@@ -225,12 +234,42 @@ public static class FaturaRaporu
             WordWrap = false,
         };
 
+    private const float KutuEnAzYukseklik = 136;
+    private const float KutuUstBosluk = 30, KutuAltBosluk = 12, KutuSatirArasi = 3;
+
+    /// <summary>Kutudaki bir satırın yazı tipi: ilk satır (ad) büyük ve kalın, diğerleri küçük ve gri.</summary>
+    private static (float Punto, bool Kalin, float EnAzYukseklik) SatirBicimi(bool ilk)
+        => ilk ? (11f, true, 22f) : (8.5f, false, 17f);
+
+    /// <summary>
+    /// Bir satırın kutu genişliğinde kaç birim (1/100 inç) yer tutacağını ölçer. Uzun ad, adres veya şikayet
+    /// alt satıra geçtiğinde yükseklik artar; az tahmin edip yazıyı kesmemek için 2 birim pay bırakılır.
+    /// </summary>
+    private static float SatirYuksekligi(string metin, float genislik, bool ilk)
+    {
+        var (punto, kalin, enAz) = SatirBicimi(ilk);
+        using var resim = new Bitmap(1, 1);
+        using var g = Graphics.FromImage(resim);
+        g.PageUnit = GraphicsUnit.Inch;
+        using var yaziTipi = new Font(Yazi, punto, kalin ? FontStyle.Bold : FontStyle.Regular);
+        float olculen = g.MeasureString(metin, yaziTipi, new SizeF((genislik - 24) / 100f, 100f)).Height * 100f;
+        return Math.Max(enAz, MathF.Ceiling(olculen) + 2);
+    }
+
+    private static IEnumerable<string> DoluSatirlar(string?[] satirlar)
+        => satirlar.Where(s => !string.IsNullOrWhiteSpace(s))!;
+
+    /// <summary>Kutunun içeriğine göre gereken yükseklik (başlık, satırlar ve alt boşluk dahil).</summary>
+    private static float KutuIcerikYuksekligi(float genislik, string?[] satirlar)
+        => KutuUstBosluk + KutuAltBosluk
+           + DoluSatirlar(satirlar).Select((s, i) => SatirYuksekligi(s, genislik, i == 0) + KutuSatirArasi).Sum();
+
     /// <summary>Açık mor zeminli, başlıklı bilgi kutusu (sahip / hasta). Boş satırlar atlanır.</summary>
-    private static XRPanel BilgiKutusu(string baslik, float x, float y, float genislik, params string?[] satirlar)
+    private static XRPanel BilgiKutusu(string baslik, float x, float y, float genislik, float yukseklik, string?[] satirlar)
     {
         var panel = new XRPanel
         {
-            BoundsF = new RectangleF(x, y, genislik, 136),
+            BoundsF = new RectangleF(x, y, genislik, yukseklik),
             BackColor = AcikMor,
             Borders = BorderSide.None,
         };
@@ -239,19 +278,21 @@ public static class FaturaRaporu
             Text = baslik, BoundsF = new RectangleF(12, 10, genislik - 24, 16),
             Font = new DXFont(Yazi, 8f, DXFontStyle.Bold), ForeColor = Mor, Padding = new PaddingInfo(0, 0, 0, 0),
         });
-        float satirY = 30;
+        float satirY = KutuUstBosluk;
         bool ilk = true;
-        foreach (var satir in satirlar.Where(s => !string.IsNullOrWhiteSpace(s)))
+        foreach (var satir in DoluSatirlar(satirlar))
         {
-            // Uzun ad (ör. "Kırmızı yanaklı su kaplumbağası"), adres veya şikayet alt satıra geçer; altındakiler aşağı kayar.
-            float h = ilk ? 22 : 17;
+            // Uzun ad (ör. "Kırmızı yanaklı su kaplumbağası"), adres veya şikayet alt satıra geçer:
+            // satırın yüksekliği önceden ölçülür, böylece iki kutu aynı boyda tutulabilir.
+            var (punto, kalin, _) = SatirBicimi(ilk);
+            float h = SatirYuksekligi(satir, genislik, ilk);
             panel.Controls.Add(new XRLabel
             {
                 Text = satir, BoundsF = new RectangleF(12, satirY, genislik - 24, h),
-                Font = new DXFont(Yazi, ilk ? 11f : 8.5f, ilk ? DXFontStyle.Bold : DXFontStyle.Regular),
-                ForeColor = ilk ? Koyu : Gri, WordWrap = true, CanGrow = true, Padding = new PaddingInfo(0, 0, 0, 0),
+                Font = new DXFont(Yazi, punto, kalin ? DXFontStyle.Bold : DXFontStyle.Regular),
+                ForeColor = ilk ? Koyu : Gri, WordWrap = true, CanGrow = false, Padding = new PaddingInfo(0, 0, 0, 0),
             });
-            satirY += h + 3;
+            satirY += h + KutuSatirArasi;
             ilk = false;
         }
         return panel;
