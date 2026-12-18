@@ -116,6 +116,8 @@ Prototip: https://claude.ai/artifact/953YNctFBiz4aPvpKcMcuw ("B — SEÇİLEN TA
 - Ana özellik: Hekimin kısa, dağınık notunu (1) düzgün tıbbi kayda (Anamnez, Bulgular, Ön tanı, Tedavi, Plan) ve (2) sahibe gidecek sade bir mesaja çevirir. Hastanın **geçmiş muayenelerini de** okur ve tekrarlayan şikayetleri uyarı olarak belirtir.
 - Ek: Ana ekranda günün özeti, hasta kartında hasta özeti, alerji–ilaç çakışma kontrolü.
 - Yapay zeka çıktısı **hekim onayı olmadan kaydedilmez**.
+- **Yedek kuralı** (`YedekliYapayZekaServisi`): önce Ollama en fazla 20 sn, olmazsa Gemini en fazla 15 sn, o da olmazsa hazır özet/şablon/uyarı. Kullanıcı iptal ederse yedeğe geçilmez. Ollama zaman aşımına uğrar veya kapalıysa sonraki 60 sn istekler doğrudan Gemini'ye gider. Isıtmaya 20 sn sınırı uygulanmaz; 20 sn'de kesilen istek model yüklemesini yarıda bırakmasın diye arka planda ısıtma başlatılır. Yedek `appsettings.Local.json` içindeki `YedekAcik` ile açılıp kapatılır. Ekranda cevabın kaynağı küçük yazıyla görünür ("Yerel yapay zeka" / "Gemini (yedek)"). Ollama modeli 3 saat bellekte tutulur.
+- **Gizlilik kuralı** (`KisiselBilgiMaskesi`): sahibin adı, telefonu, e-postası, adresi ve mikroçip numarası hiçbir sağlayıcıya (Gemini dahil) gitmez. İstemler bunları eklemez; hekimin serbest yazdığı metinlerde geçerse gönderimden önce maskelenir. Gemini anahtarı ekrana, günlüğe veya hata mesajına yazılmaz.
 - Sağlayıcı seçimi: kodlamaya gelince güncel ücretsiz kullanım koşullarına bakıp kullanıcıyla birlikte karar ver.
 - API anahtarı: `dotnet user-secrets` ya da `.gitignore`'da olan `appsettings.Local.json` içinde tutulur. Repoda sadece anahtarsız `appsettings.example.json` bulunur. İnternet yoksa veya anahtar hatalıysa uygulama çökmez, anlaşılır mesaj verir.
 
