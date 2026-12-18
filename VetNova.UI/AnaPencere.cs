@@ -23,6 +23,7 @@ public class AnaPencere : XtraForm
     private const int MenuGenisligi = 84;
     private const int SimgeBoyutu = 26;
     private readonly ToolTip _avatarIpucu = new();
+    private readonly CancellationTokenSource _kapanis = new();
     private readonly PictureBox _avatar = new()
     {
         SizeMode = PictureBoxSizeMode.CenterImage,
@@ -57,16 +58,28 @@ public class AnaPencere : XtraForm
             [EkranTuru.Faturalar] = () => new HazirlaniyorEkrani("Faturalar", "Faturalar ve bekleyen ödemeler burada olacak."),
             [EkranTuru.Raporlar] = () => new HazirlaniyorEkrani("Raporlar", "Muayene ve fatura PDF raporları burada olacak."),
         });
-        _ekranlar.EkranDegisti += ekran => Text = $"VetNova — {ekran.Baslik}";
+        _ekranlar.EkranDegisti += ekran =>
+        {
+            Text = $"VetNova — {ekran.Baslik}";
+            MenuSeciminiGuncelle();
+        };
+        FormClosing += (_, _) => _kapanis.Cancel(); // Arka plandaki hazırlık dursun
 
         Shown += (_, _) => Olcum.Isaretle("pencere");
         Load += async (_, _) =>
         {
             Olcum.Isaretle("load");
             Olcum.DonmaIzleyicisiniBaslat(this);
-            HekimAvatariniAyarla();
+            _ = HekimAvatariniAyarlaAsync();
             await GosterAsync(EkranTuru.AnaEkran);
             Olcum.Isaretle("anaekran");
+
+            // Ana ekran açıldı: diğer ekranlar uygulama boştayken teker teker hazırlanır (ilk tıklamada beklenmesin).
+            // Bilgi amaçlı "Hazırlanıyor" ekranları zaten hafif olduğu için sıraya alınmaz.
+            if (!_kapanis.IsCancellationRequested)
+                HazirlikGorevi = _ekranlar.ArkaPlandaHazirlaAsync(
+                    [EkranTuru.Takvim, EkranTuru.Hastalar, EkranTuru.Muayene], _kapanis.Token);
+
             if (Olcum.Etkin)
                 await OlcumSenaryosu.CalistirAsync(this);
         };
@@ -79,13 +92,16 @@ public class AnaPencere : XtraForm
         PencereBasligi.Boya(Handle, Tema.Lacivert, Color.White);
     }
 
-    /// <summary>Giriş ekranı olmadığı için ilk veterinerin baş harfleri gösterilir (ör. Ahmet Kaya → "AK").</summary>
-    private void HekimAvatariniAyarla()
+    /// <summary>
+    /// Giriş ekranı olmadığı için ilk veterinerin baş harfleri gösterilir (ör. Ahmet Kaya → "AK").
+    /// Hekim arka planda okunur; açılış bunu beklemez.
+    /// </summary>
+    private async Task HekimAvatariniAyarlaAsync()
     {
         try
         {
-            var hekim = new VeterinerServisi().Listele().FirstOrDefault();
-            if (hekim is null)
+            var hekim = await Task.Run(() => new VeterinerServisi().Listele().FirstOrDefault());
+            if (hekim is null || IsDisposed)
                 return;
             _avatar.Image = Simgeler.Avatar(BasHarfler(hekim.AdSoyad), 36);
             _avatarIpucu.SetToolTip(_avatar, hekim.GosterimAdi());
@@ -102,8 +118,17 @@ public class AnaPencere : XtraForm
     /// <summary>Ana ekrandan sonra diğer ekranları arka planda hazırlayan iş (ölçüm senaryosu bitmesini bekler).</summary>
     internal Task HazirlikGorevi { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Şu an görünen ekran ve menüde seçili öğenin ekranı (deneme senaryosu tutarlılığı kontrol eder).</summary>
+    internal (EkranTuru? Gecerli, EkranTuru? MenudeSecili, int GorunenEkranSayisi) EkranDurumu()
+        => (_ekranlar.Gecerli,
+            _menu.SelectedElement is { } secili && _menuEkranlari.TryGetValue(secili, out var tur) ? tur : null,
+            _icerik.Controls.Cast<Control>().Count(c => c.Visible));
+
     /// <summary>Açılmış bir ekran (ölçüm senaryosu ana ekranın yapay zeka özetini bekleyebilsin diye).</summary>
     internal EkranTemeli? Ekran(EkranTuru tur) => _ekranlar.Getir(tur);
+
+    /// <summary>Ana ekranı verisiz olarak önceden kurar (açılışta veritabanı hazırlanırken çağrılır).</summary>
+    internal void AnaEkraniKur() => _ekranlar.Kur(EkranTuru.AnaEkran);
 
     /// <summary>Başka ekranlar da (ör. ana ekrandaki "Muayeneyi başlat") ekran değiştirmek için bunu çağırır.</summary>
     public async Task GosterAsync(EkranTuru tur)
@@ -111,8 +136,6 @@ public class AnaPencere : XtraForm
         try
         {
             await _ekranlar.GosterAsync(tur);
-            _menu.SelectedElement = _menuEkranlari.First(m => m.Value == tur).Key;
-            _menu.Refresh(); // Mor seçim kutusu yeni öğeye taşınsın
         }
         catch (Exception hata)
         {
@@ -153,6 +176,18 @@ public class AnaPencere : XtraForm
         await GosterAsync(EkranTuru.Hastalar);
         if (_ekranlar.Getir(EkranTuru.Hastalar) is HastalarEkrani hastalar)
             await hastalar.KartiAcAsync(hayvanId);
+    }
+
+    /// <summary>
+    /// Menüde görünen ekranın simgesi seçili olur. Ekran değişir değişmez (veri yüklenmesini beklemeden) çağrılır;
+    /// böylece hızlı geçişlerde geç biten eski bir yükleme menü seçimini geri almaz.
+    /// </summary>
+    private void MenuSeciminiGuncelle()
+    {
+        if (_ekranlar.Gecerli is not { } tur)
+            return;
+        _menu.SelectedElement = _menuEkranlari.First(m => m.Value == tur).Key;
+        _menu.Refresh(); // Mor seçim kutusu yeni öğeye taşınsın
     }
 
     private AccordionControl MenuOlustur()
