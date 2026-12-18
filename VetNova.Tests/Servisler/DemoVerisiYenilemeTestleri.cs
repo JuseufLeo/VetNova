@@ -59,6 +59,7 @@ public class DemoVerisiYenilemeTestleri
             Assert.True(sonra.Randevular.Any(r => r.Hayvan.Ad == "Duman" && r.Durum == RandevuDurumu.Geldi
                                                && r.Tarih >= bugun && r.Tarih < bugun.AddDays(1)));
             Assert.True(sonra.Asilar.Single(a => a.Ad == "İç parazit uygulaması").ParazitUygulamasi);
+            Assert.Equal(0, IdentityCacheTestleri.IdentityCacheDegeri(sonra)); // Yeniden kurulunca da numaralar atlamasın.
 
             // Yeniden kurulan veritabanı aynı adla ve aynı dosya yolunda.
             var (ad, fizikselYol) = sonra.Database
