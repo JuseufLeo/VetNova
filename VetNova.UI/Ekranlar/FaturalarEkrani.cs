@@ -235,6 +235,9 @@ public class FaturalarEkrani : EkranTemeli
         _odemeTutari.Enabled = f.OdemeAlinabilir;
         _odemeAl.Enabled = f.OdemeAlinabilir && !_odemeSuruyor;
         _odemeAl.Text = f.OdemeAlinabilir ? "Ödeme al" : "Ödendi ✓";
+        // Özel renk verilen düğme kapalıyken de mor kalıyordu; tamamen ödenmiş faturada gri görünsün.
+        _odemeAl.Appearance.BackColor = f.OdemeAlinabilir ? Tema.Mor : Color.FromArgb(236, 236, 241);
+        _odemeAl.Appearance.ForeColor = f.OdemeAlinabilir ? Color.White : Tema.GriMetin;
     }
 
     // ================= Ödeme ve PDF =================

@@ -243,13 +243,13 @@ public static class FaturaRaporu
         bool ilk = true;
         foreach (var satir in satirlar.Where(s => !string.IsNullOrWhiteSpace(s)))
         {
-            // Uzun adres/şikayet ikinci satıra kayabilsin diye son satırlar iki satırlık yer alır.
-            float h = ilk ? 24 : 17;
+            // Uzun ad (ör. "Kırmızı yanaklı su kaplumbağası"), adres veya şikayet alt satıra geçer; altındakiler aşağı kayar.
+            float h = ilk ? 22 : 17;
             panel.Controls.Add(new XRLabel
             {
                 Text = satir, BoundsF = new RectangleF(12, satirY, genislik - 24, h),
                 Font = new DXFont(Yazi, ilk ? 11f : 8.5f, ilk ? DXFontStyle.Bold : DXFontStyle.Regular),
-                ForeColor = ilk ? Koyu : Gri, WordWrap = !ilk, CanGrow = !ilk, Padding = new PaddingInfo(0, 0, 0, 0),
+                ForeColor = ilk ? Koyu : Gri, WordWrap = true, CanGrow = true, Padding = new PaddingInfo(0, 0, 0, 0),
             });
             satirY += h + 3;
             ilk = false;
