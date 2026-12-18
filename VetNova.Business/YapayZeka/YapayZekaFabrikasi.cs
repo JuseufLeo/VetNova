@@ -6,6 +6,7 @@ namespace VetNova.Business;
 /// <summary>
 /// Ayar dosyasındaki "YapayZeka:Saglayici" değerine göre doğru sağlayıcıyı oluşturur.
 /// Sağlayıcıyı değiştirmek için kodda değil, appsettings.Local.json'da tek satır değişir: "Saglayici": "Gemini".
+/// Arayüz <see cref="YedekliOlustur()"/> kullanır: Ollama cevap vermezse Gemini yedek olarak devreye girer.
 /// </summary>
 public static class YapayZekaFabrikasi
 {
@@ -43,4 +44,53 @@ public static class YapayZekaFabrikasi
         throw new IslemHatasiException(
             $"Bilinmeyen yapay zeka sağlayıcısı: \"{secim}\". appsettings.Local.json içindeki \"Saglayici\" alanına {Ollama} ya da {Gemini} yazın.");
     }
+
+    /// <summary>Uygulama genelinde paylaşılan yedek durumu (Ollama bir süre atlanıyor mu, ısıtma sürüyor mu).</summary>
+    private static readonly YedekDurumu PaylasilanDurum = new();
+
+    /// <summary>
+    /// Arayüzün kullandığı yedekli yapay zeka: asıl sağlayıcı Ollama ise ve "YedekAcik" true ise Gemini yedek olur.
+    /// Gemini anahtarı yoksa yedek sessizce kapalı kalır (bugünkü gibi hazır özet/şablon kullanılır).
+    /// Ayarlar: YapayZeka:YedekAcik (varsayılan true), AsilSureSaniye (20), YedekSureSaniye (15).
+    /// </summary>
+    public static YedekliYapayZekaServisi YedekliOlustur()
+    {
+        IConfiguration ayarlar;
+        try
+        {
+            ayarlar = VeritabaniBaglantisi.YerelAyarlar();
+        }
+        catch (Exception hata)
+        {
+            throw HataCevirici.Cevir(hata);
+        }
+        return YedekliOlustur(ayarlar, PaylasilanDurum);
+    }
+
+    public static YedekliYapayZekaServisi YedekliOlustur(IConfiguration ayarlar, YedekDurumu durum)
+    {
+        var bolum = ayarlar.GetSection("YapayZeka");
+        var asil = Olustur(ayarlar);
+
+        IYapayZekaServisi? yedek = null;
+        var yedekAcik = !bool.TryParse(bolum["YedekAcik"], out var acik) || acik;
+        if (yedekAcik && asil is OllamaServisi)
+        {
+            try
+            {
+                yedek = Olustur(ayarlar, Gemini);
+            }
+            catch (IslemHatasiException)
+            {
+                // Gemini anahtarı/modeli girilmemiş: yedek kapalı kalır, uygulama bugünkü gibi çalışır.
+            }
+        }
+
+        return new YedekliYapayZekaServisi(asil, yedek, durum,
+            asilSure: Saniye(bolum["AsilSureSaniye"]) ?? YedekliYapayZekaServisi.VarsayilanAsilSure,
+            yedekSure: Saniye(bolum["YedekSureSaniye"]) ?? YedekliYapayZekaServisi.VarsayilanYedekSure);
+    }
+
+    private static TimeSpan? Saniye(string? deger)
+        => int.TryParse(deger, out var saniye) && saniye > 0 ? TimeSpan.FromSeconds(saniye) : null;
 }

@@ -11,19 +11,27 @@ public class YapayZekaAsistani
 {
     private const int EnFazlaGecmisZiyaret = 5;
 
-    private readonly IYapayZekaServisi _yapayZeka;
+    private readonly YedekliYapayZekaServisi _yapayZeka;
     private readonly MuayeneServisi _muayeneler;
     private readonly HayvanServisi _hayvanlar;
     private readonly OzetServisi _ozet;
     private readonly AsiHatirlatmaServisi _hatirlatmalar;
     private readonly GunOzetiOnbellegi _gunOzetiOnbellegi;
 
-    /// <param name="yapayZeka">Verilmezse ayar dosyasındaki sağlayıcı kullanılır.</param>
+    /// <param name="yapayZeka">
+    /// Verilmezse ayar dosyasındaki sağlayıcı yedeğiyle kullanılır (Ollama → Gemini). Yedeksiz bir sağlayıcı verilirse
+    /// (testler) yedeksiz sarılır: yine en fazla 20 sn beklenir.
+    /// </param>
     /// <param name="gunOzetiOnbellegi">Testler kendi geçici klasörünü verir; verilmezse %LOCALAPPDATA%\VetNova kullanılır.</param>
     public YapayZekaAsistani(IYapayZekaServisi? yapayZeka = null, Func<VetNovaDbContext>? contextFabrikasi = null,
                              GunOzetiOnbellegi? gunOzetiOnbellegi = null)
     {
-        _yapayZeka = yapayZeka ?? YapayZekaFabrikasi.Olustur();
+        _yapayZeka = yapayZeka switch
+        {
+            null => YapayZekaFabrikasi.YedekliOlustur(),
+            YedekliYapayZekaServisi yedekli => yedekli,
+            _ => new YedekliYapayZekaServisi(yapayZeka, yedek: null),
+        };
         _muayeneler = new MuayeneServisi(contextFabrikasi);
         _hayvanlar = new HayvanServisi(contextFabrikasi);
         _ozet = new OzetServisi(contextFabrikasi);
@@ -36,13 +44,17 @@ public class YapayZekaAsistani
     /// <summary>Uygulama açılırken arka planda çağrılır; yerel modeli belleğe yükler (hata fırlatmaz).</summary>
     public Task HazirlaAsync(CancellationToken iptal = default) => _yapayZeka.HazirlaAsync(iptal);
 
-    /// <summary>Muayene ekranında hekimin en fazla bu kadar beklemesi gerekir; sonra anlaşılır bir mesaj çıkar.</summary>
-    public static readonly TimeSpan MuayeneBeklemeSuresi = TimeSpan.FromSeconds(20);
+    /// <summary>
+    /// Hekimin en kötü durumda bekleyeceği süre: yerel yapay zeka 20 sn + (yedek açıksa) Gemini 15 sn.
+    /// Sonra anlaşılır bir mesaj çıkar.
+    /// </summary>
+    public TimeSpan EnFazlaBekleme => _yapayZeka.EnFazlaBekleme;
 
     /// <summary>
     /// Muayene ekranındaki "Yapay zeka ile düzenle" butonu: tıbbi kayıt + sahip mesajı + uyarılar.
-    /// Cevap <paramref name="enFazlaBekleme"/> (varsayılan 20 sn) içinde gelmezse istek iptal edilir ve
-    /// IslemHatasiException ile Türkçe mesaj döner; hekimin notu kaybolmaz, ekran donmaz.
+    /// Önce yerel yapay zeka (20 sn), olmazsa Gemini yedeği (15 sn); ikisi de olmazsa IslemHatasiException ile
+    /// Türkçe mesaj döner; hekimin notu kaybolmaz, ekran donmaz. Taslağın Kaynak alanı cevabı kimin verdiğini söyler.
+    /// <paramref name="enFazlaBekleme"/> verilirse toplam bekleme bununla da sınırlanır.
     /// </summary>
     public async Task<MuayeneTaslagi> MuayeneTaslagiHazirlaAsync(int muayeneId, CancellationToken iptal = default,
                                                                  TimeSpan? enFazlaBekleme = null)
@@ -50,7 +62,7 @@ public class YapayZekaAsistani
         var muayene = _muayeneler.DetayGetir(muayeneId);
         var gecmis = _muayeneler.OncekiZiyaretler(muayene.HayvanId, muayene.Id).Take(EnFazlaGecmisZiyaret).ToList();
 
-        var sure = enFazlaBekleme ?? MuayeneBeklemeSuresi;
+        var sure = enFazlaBekleme ?? EnFazlaBekleme + TimeSpan.FromSeconds(5); // Yedekli servis kendi sınırlarını uygular
         using var zamanlayici = CancellationTokenSource.CreateLinkedTokenSource(iptal);
         zamanlayici.CancelAfter(sure);
         try
@@ -62,6 +74,12 @@ public class YapayZekaAsistani
             throw new IslemHatasiException(
                 $"Yapay zeka {sure.TotalSeconds:0} saniye içinde cevap vermedi. Notunuz kayıtlı; " +
                 "birazdan \"Yeniden yaz\" ile tekrar deneyebilir ya da kaydı kendiniz yazabilirsiniz.", hata);
+        }
+        catch (IslemHatasiException hata)
+        {
+            // Yerel yapay zeka (ve varsa Gemini yedeği) cevap veremedi: neden + hekimin notunun güvende olduğu söylenir.
+            throw new IslemHatasiException(
+                $"{hata.Message} Notunuz kayıtlı; birazdan \"Yeniden yaz\" ile tekrar deneyebilir ya da kaydı kendiniz yazabilirsiniz.", hata);
         }
     }
 
@@ -75,9 +93,12 @@ public class YapayZekaAsistani
         return KlinikUyarilar.Hepsi(muayene, _muayeneler.OncekiZiyaretler(muayene.HayvanId, muayene.Id));
     }
 
-    /// <summary>Hasta kartındaki "Hasta özeti" paneli.</summary>
-    public Task<string> HastaOzetiAsync(int hayvanId, CancellationToken iptal = default)
-        => _yapayZeka.HastaOzetiAsync(_hayvanlar.HastaKartiGetir(hayvanId), iptal);
+    /// <summary>Hasta kartındaki "Hasta özeti" paneli. Metin ve kaynağı ("Yerel yapay zeka" / "Gemini (yedek)") döner.</summary>
+    public async Task<(string Metin, string Kaynak)> HastaOzetiAsync(int hayvanId, CancellationToken iptal = default)
+    {
+        var hasta = _hayvanlar.HastaKartiGetir(hayvanId);
+        return await _yapayZeka.KaynakliAsync((yz, t) => yz.HastaOzetiAsync(hasta, t), iptal).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Ana ekrandaki "Günün özeti" paneli. Yapay zeka günde bir kez çağrılır: bugünün özeti hazırsa saklanmış olan döner.
@@ -92,8 +113,8 @@ public class YapayZekaAsistani
         var pano = _ozet.PanoyuGetir();
         try
         {
-            var metin = await _yapayZeka.GunOzetiAsync(pano, iptal).ConfigureAwait(false);
-            var sonuc = new GunOzetiSonucu { Metin = metin, YapayZekaIle = true, HazirlanmaZamani = DateTime.Now };
+            var (metin, kaynak) = await _yapayZeka.KaynakliAsync((yz, t) => yz.GunOzetiAsync(pano, t), iptal).ConfigureAwait(false);
+            var sonuc = new GunOzetiSonucu { Metin = metin, YapayZekaIle = true, HazirlanmaZamani = DateTime.Now, Kaynak = kaynak };
             _gunOzetiOnbellegi.Yaz(sonuc);
             return sonuc;
         }
@@ -131,11 +152,13 @@ public class YapayZekaAsistani
             iptal.ThrowIfCancellationRequested();
 
             string? metin = null;
+            string? kaynak = null;
             if (yapayZekaHatasi is null)
             {
                 try
                 {
-                    metin = await _yapayZeka.AsiHatirlatmasiAsync(kayitlar, bugun, iptal).ConfigureAwait(false);
+                    (metin, kaynak) = await _yapayZeka.KaynakliAsync((yz, t) => yz.AsiHatirlatmasiAsync(kayitlar, bugun, t), iptal)
+                        .ConfigureAwait(false);
                 }
                 catch (IslemHatasiException hata)
                 {
@@ -154,6 +177,7 @@ public class YapayZekaAsistani
                 GecikmisVar = kayitlar.Any(k => AsiZamani.Gecikmis(k, bugun)),
                 Metin = metin ?? HatirlatmaSablonu.Olustur(kayitlar, bugun),
                 YapayZekaIleHazirlandi = metin is not null,
+                Kaynak = kaynak,
                 SablonNedeni = metin is null ? yapayZekaHatasi : null,
             });
             ilerleme?.Report((taslaklar.Count, adaylar.Count));

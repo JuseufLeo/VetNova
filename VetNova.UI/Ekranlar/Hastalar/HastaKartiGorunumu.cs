@@ -24,7 +24,7 @@ public class HastaKartiGorunumu : XtraUserControl
     /// Yapay zeka özetleri oturum boyunca saklanır (aynı hastaya dönünce yeniden beklenmez).
     /// Anahtar hastanın kayıt durumunu da içerir: yeni ziyaret, aşı veya alerji eklenirse özet yeniden hazırlanır.
     /// </summary>
-    private static readonly Dictionary<string, (string Metin, DateTime Zaman)> OzetOnbellegi = new();
+    private static readonly Dictionary<string, (string Metin, DateTime Zaman, string Kaynak)> OzetOnbellegi = new();
 
     private Hayvan? _hayvan;
     private CancellationTokenSource? _ozetIptal;
@@ -365,7 +365,7 @@ public class HastaKartiGorunumu : XtraUserControl
         if (!yenidenHazirla && OzetOnbellegi.TryGetValue(anahtar, out var saklanan))
         {
             _ozetMetni.Text = saklanan.Metin;
-            _ozetDurumu.Text = $"Hazırlandı: {saklanan.Zaman:HH:mm}";
+            _ozetDurumu.Text = $"Hazırlandı: {saklanan.Zaman:HH:mm}{Arayuz.KaynakYazisi(saklanan.Kaynak)}";
             return;
         }
 
@@ -376,12 +376,12 @@ public class HastaKartiGorunumu : XtraUserControl
         _ozetYenile.Enabled = false;
         try
         {
-            var metin = await Task.Run(() => new YapayZekaAsistani().HastaOzetiAsync(hayvan.Id, iptal.Token), iptal.Token);
+            var (metin, kaynak) = await Task.Run(() => new YapayZekaAsistani().HastaOzetiAsync(hayvan.Id, iptal.Token), iptal.Token);
             if (iptal.IsCancellationRequested || _hayvan?.Id != hayvan.Id)
                 return;
-            OzetOnbellegi[anahtar] = (metin, DateTime.Now);
+            OzetOnbellegi[anahtar] = (metin, DateTime.Now, kaynak);
             _ozetMetni.Text = metin;
-            _ozetDurumu.Text = $"Hazırlandı: {DateTime.Now:HH:mm}";
+            _ozetDurumu.Text = $"Hazırlandı: {DateTime.Now:HH:mm}{Arayuz.KaynakYazisi(kaynak)}";
         }
         catch (OperationCanceledException)
         {

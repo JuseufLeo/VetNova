@@ -11,6 +11,9 @@ namespace VetNova.UI;
 /// </summary>
 internal static class Arayuz
 {
+    /// <summary>Yapay zeka cevabının altındaki küçük yazıya eklenen kaynak (" · Yerel yapay zeka" / " · Gemini (yedek)").</summary>
+    public static string KaynakYazisi(string? kaynak) => string.IsNullOrWhiteSpace(kaynak) ? string.Empty : $" · {kaynak}";
+
     public static readonly Color SeciliSatir = Color.FromArgb(244, 242, 255);
     public static readonly Color AcikMor = Color.FromArgb(236, 233, 255);
     public static readonly Color Cizgi = Color.FromArgb(230, 230, 236);

@@ -401,7 +401,7 @@ public class AnaEkran : EkranTemeli
             var sonuc = await Task.Run(() => new YapayZekaAsistani().GunOzetiAsync(yenidenHazirla));
             _ozetMetni.Text = sonuc.Metin;
             _ozetDurumu.Text = sonuc.YapayZekaIle
-                ? $"Hazırlandı: {sonuc.HazirlanmaZamani:HH:mm}"
+                ? $"Hazırlandı: {sonuc.HazirlanmaZamani:HH:mm}{Arayuz.KaynakYazisi(sonuc.Kaynak)}"
                 : "Yapay zeka şu an çalışmıyor; sayılardan hazırlanan özet gösteriliyor.";
         }
         catch (Exception hata)

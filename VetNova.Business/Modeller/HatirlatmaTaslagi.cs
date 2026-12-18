@@ -25,6 +25,9 @@ public class HatirlatmaTaslagi
     /// <summary>true: yapay zeka yazdı. false: yapay zeka çalışmadığı için hazır şablon kullanıldı.</summary>
     public bool YapayZekaIleHazirlandi { get; init; }
 
+    /// <summary>Yapay zeka yazdıysa kaynağı: "Yerel yapay zeka" ya da "Gemini (yedek)".</summary>
+    public string? Kaynak { get; init; }
+
     /// <summary>Şablon kullanıldıysa nedeni (ör. "Ollama'ya ulaşılamadı").</summary>
     public string? SablonNedeni { get; init; }
 }

@@ -512,6 +512,17 @@ public class MuayeneEkrani : EkranTemeli
 
     // ================= Yapay zeka =================
 
+    /// <summary>
+    /// Yalnızca ölçüm/deneme modunda (bkz. OlcumSenaryosu): hekim notunu yazar, "Yapay zeka ile düzenle"ye basar,
+    /// sonra durum yazısını ve taslak metnini döndürür.
+    /// </summary>
+    internal async Task<(string Durum, string Taslak, string Not)> YapayZekaDenemesiAsync(string hekimNotu)
+    {
+        _hekimNotu.Text = hekimNotu;
+        await YapayZekaIleDuzenleAsync();
+        return (_yzDurumu.Text, _taslakMetni.Text, _hekimNotu.Text);
+    }
+
     private async Task YapayZekaIleDuzenleAsync()
     {
         if (_muayeneId is not { } id || _muayene is null)
@@ -529,12 +540,12 @@ public class MuayeneEkrani : EkranTemeli
         var iptal = _yzIptal = new CancellationTokenSource();
         _duzenle.Enabled = false;
         _onayla.Enabled = false;
-        _yzDurumu.Text = $"Yapay zeka düzenliyor… (en fazla {YapayZekaAsistani.MuayeneBeklemeSuresi.TotalSeconds:0} sn)";
         var sure = Stopwatch.StartNew();
         try
         {
-            _asistan ??= new YapayZekaAsistani();
+            _asistan ??= await Task.Run(() => new YapayZekaAsistani()); // Ayar dosyası okunur; ekran beklemesin
             var asistan = _asistan;
+            _yzDurumu.Text = $"Yapay zeka düzenliyor… (en fazla {asistan.EnFazlaBekleme.TotalSeconds:0} sn)";
             var taslak = await Task.Run(() => asistan.MuayeneTaslagiHazirlaAsync(id, iptal.Token), iptal.Token);
             if (iptal.IsCancellationRequested || _muayeneId != id)
                 return;
@@ -542,7 +553,7 @@ public class MuayeneEkrani : EkranTemeli
             _taslakOnaylandi = false;
             _tibbiMetin = taslak.TibbiKayit;
             _sahipMetin = taslak.SahipMesaji;
-            _yzDurumu.Text = $"Not {sure.Elapsed.TotalSeconds:0} saniyede düzenlendi · onay bekliyor";
+            _yzDurumu.Text = $"Not {sure.Elapsed.TotalSeconds:0} saniyede düzenlendi · onay bekliyor{Arayuz.KaynakYazisi(taslak.Kaynak)}";
             _onayla.Enabled = true;
             TaslakSekmesiniGoster();
             UyarilariGoster();

@@ -15,6 +15,9 @@ public class GunOzetiSonucu
 
     public DateTime HazirlanmaZamani { get; init; } = DateTime.Now;
 
+    /// <summary>Yapay zeka yazdıysa kaynağı: "Yerel yapay zeka" ya da "Gemini (yedek)".</summary>
+    public string? Kaynak { get; init; }
+
     /// <summary>Hazır özet kullanıldıysa nedeni (ör. "Ollama'ya ulaşılamadı").</summary>
     public string? SablonNedeni { get; init; }
 }
