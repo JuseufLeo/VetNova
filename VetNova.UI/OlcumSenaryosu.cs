@@ -8,6 +8,7 @@ namespace VetNova.UI;
 /// yapay zeka özetini ve arka plan hazırlığını bekler, sonra Hastalar → Takvim → Muayene → Ana ekran
 /// sırasıyla iki tur gezer; her geçişin süresini ve o sırada arayüzün en uzun donma süresini yazar, programı kapatır.
 /// Hiçbir veri değiştirmez.
+/// Etiket "test-" ile başlarsa ölçüm yerine bir deneme çalışır (bkz. <see cref="DenemeAsync"/>).
 /// </summary>
 internal static class OlcumSenaryosu
 {
@@ -15,6 +16,12 @@ internal static class OlcumSenaryosu
 
     public static async Task CalistirAsync(AnaPencere pencere)
     {
+        if (Olcum.Etiket.StartsWith("test-", StringComparison.OrdinalIgnoreCase))
+        {
+            await DenemeAsync(pencere, Olcum.Etiket.ToLowerInvariant());
+            return;
+        }
+
         var ek = new List<string>();
         try
         {
@@ -24,7 +31,7 @@ internal static class OlcumSenaryosu
                 await Task.WhenAny(ana.OzetGorevi, Task.Delay(TimeSpan.FromSeconds(45)));
             Olcum.Kaydet("yz", saat.Elapsed.TotalMilliseconds);
 
-            // 2) Arka planda ekran hazırlığı (varsa) bitsin.
+            // 2) Arka planda ekran hazırlığı bitsin.
             saat.Restart();
             await Task.WhenAny(pencere.HazirlikGorevi, Task.Delay(TimeSpan.FromSeconds(120)));
             Olcum.Kaydet("hazirlikbekleme", saat.Elapsed.TotalMilliseconds);
@@ -53,6 +60,91 @@ internal static class OlcumSenaryosu
         catch (Exception hata)
         {
             ek.Add("hata=" + hata.GetType().Name);
+            HataGunlugu.Yaz(hata);
+        }
+        Olcum.Yaz(string.Join(" ", ek));
+        pencere.Close();
+    }
+
+    /// <summary>
+    /// Deneme senaryoları:
+    /// test-kapat: ekran verisi arka planda yüklenirken ve hazırlık sürerken pencere hemen kapatılır.
+    /// test-gecis: menüde art arda hızlı tıklama; sonunda görünen ekran, menü seçimi ve tek görünür ekran kontrol edilir.
+    /// test-randevu: bugüne randevu eklenir, ana ekrana dönülünce sayının arttığı kontrol edilir; randevu silinir.
+    /// </summary>
+    private static async Task DenemeAsync(AnaPencere pencere, string etiket)
+    {
+        var ek = new List<string>();
+        try
+        {
+            if (etiket.StartsWith("test-kapat"))
+            {
+                _ = pencere.GosterAsync(EkranTuru.Hastalar); // Verisi arka planda okunurken...
+                Olcum.Yaz("kapatiliyor");
+                pencere.Close();                             // ...pencere kapanır
+                return;
+            }
+
+            await Task.WhenAny(pencere.HazirlikGorevi, Task.Delay(TimeSpan.FromSeconds(60)));
+
+            if (etiket.StartsWith("test-gecis"))
+            {
+                for (int i = 0; i < 24; i++)
+                {
+                    _ = pencere.GosterAsync(Sira[i % Sira.Length]); // Beklemeden: önceki yükleme bitmeden yenisi
+                    await Task.Delay(i % 3 == 0 ? 0 : 40);
+                }
+                await Task.Delay(3000);
+                var (gecerli, menu, gorunen) = pencere.EkranDurumu();
+                var beklenen = Sira[23 % Sira.Length];
+                ek.Add($"gecis={(gecerli == beklenen && menu == beklenen && gorunen == 1 ? "TAMAM" : "HATA")} gecerli={gecerli} menu={menu} gorunen={gorunen}");
+            }
+            else if (etiket.StartsWith("test-randevu"))
+            {
+                await pencere.GosterAsync(EkranTuru.AnaEkran);
+                var ana = (AnaEkran)pencere.Ekran(EkranTuru.AnaEkran)!;
+                int once = ana.BugunkuRandevuSayisi;
+
+                await pencere.GosterAsync(EkranTuru.Takvim);
+                var servis = new VetNova.Business.RandevuServisi();
+                var tarih = DateTime.Now.AddMinutes(25);
+                tarih = new DateTime(tarih.Year, tarih.Month, tarih.Day, tarih.Hour, tarih.Minute, 0);
+                if (tarih.Date != DateTime.Today)
+                    throw new InvalidOperationException("Gece yarısına çok yakın; bugüne randevu eklenemez.");
+                var hayvanId = new VetNova.Business.HayvanServisi().Listele().First().Id;
+                int? randevuId = null;
+                foreach (var hekim in new VetNova.Business.VeterinerServisi().Listele())
+                {
+                    var randevu = new VetNova.Entities.Randevu
+                    {
+                        HayvanId = hayvanId, VeterinerId = hekim.Id, Tarih = tarih, SureDakika = 15, Neden = "Performans denemesi (silinecek)",
+                    };
+                    try
+                    {
+                        servis.Ekle(randevu);
+                        randevuId = randevu.Id;
+                        break;
+                    }
+                    catch (VetNova.Entities.GecersizVeriException)
+                    {
+                        // Bu hekim o saatte dolu; sıradaki denenir.
+                    }
+                }
+                if (randevuId is null)
+                    throw new InvalidOperationException("Deneme randevusu eklenemedi.");
+
+                await pencere.GosterAsync(EkranTuru.AnaEkran);
+                int sonra = ana.BugunkuRandevuSayisi;
+
+                servis.Sil(randevuId.Value); // Deneme verisi temizlenir
+                await pencere.GosterAsync(EkranTuru.AnaEkran);
+                int silinince = ana.BugunkuRandevuSayisi;
+                ek.Add($"randevu={(sonra == once + 1 && silinince == once ? "TAMAM" : "HATA")} once={once} eklenince={sonra} silinince={silinince}");
+            }
+        }
+        catch (Exception hata)
+        {
+            ek.Add("hata=" + hata.GetType().Name + ":" + hata.Message.Replace('\t', ' ').Replace('\n', ' '));
             HataGunlugu.Yaz(hata);
         }
         Olcum.Yaz(string.Join(" ", ek));

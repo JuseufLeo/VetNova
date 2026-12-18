@@ -27,6 +27,9 @@ internal static class Olcum
 
     public static bool Etkin { get; } = File.Exists(AcmaDosyasi);
 
+    /// <summary>"olcum.ac" dosyasındaki koşu etiketi ("test-" ile başlıyorsa ölçüm yerine bir deneme senaryosu çalışır).</summary>
+    public static string Etiket => Etkin ? File.ReadAllText(AcmaDosyasi).Trim() : string.Empty;
+
     /// <summary>Program başladığından beri geçen süre (ms).</summary>
     public static double Simdi => MainOncesiMs + Saat.Elapsed.TotalMilliseconds;
 
@@ -96,7 +99,7 @@ internal static class Olcum
             return;
         try
         {
-            var etiket = File.ReadAllText(AcmaDosyasi).Trim();
+            var etiket = Etiket;
 #if DEBUG
             const string derleme = "Debug";
 #else

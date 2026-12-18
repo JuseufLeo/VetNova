@@ -77,6 +77,9 @@ public class AnaEkran : EkranTemeli
     /// <summary>Günün özetini hazırlayan arka plan işi (ölçüm, yapay zeka süresini açılıştan ayrı yazabilsin diye).</summary>
     internal Task OzetGorevi { get; private set; } = Task.CompletedTask;
 
+    /// <summary>Ekranda gösterilen bugünkü randevu sayısı (deneme senaryosu, yeni randevunun göründüğünü kontrol eder).</summary>
+    internal int BugunkuRandevuSayisi => _pano?.BugunkuRandevuSayisi ?? -1;
+
     /// <summary>Ekrana her girişte sayılar ve tablo yenilenir; yapay zeka özeti ekranı bekletmeden arka planda gelir.</summary>
     public override async Task YenileAsync()
     {
