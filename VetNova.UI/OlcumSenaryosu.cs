@@ -99,6 +99,21 @@ internal static class OlcumSenaryosu
                 var beklenen = Sira[23 % Sira.Length];
                 ek.Add($"gecis={(gecerli == beklenen && menu == beklenen && gorunen == 1 ? "TAMAM" : "HATA")} gecerli={gecerli} menu={menu} gorunen={gorunen}");
             }
+            else if (etiket.StartsWith("test-yedek"))
+            {
+                // Randevusu olmayan bir hasta için acil muayene açılır, uydurma bir not yapay zekaya düzenletilir.
+                // (Deneme öncesinde veritabanı dosyası yedeklenir, sonra geri yüklenir.)
+                var hayvanId = new VetNova.Business.HayvanServisi().Listele().Last().Id;
+                await pencere.MuayeneAcAsync(hayvanId: hayvanId);
+                var muayene = (MuayeneEkrani)pencere.Ekran(EkranTuru.Muayene)!;
+                const string not = "Deneme notu: 2 gündür iştahsız, ateş 39.2, kusma yok.";
+                var saat = Stopwatch.StartNew();
+                var (durum, taslak, kalanNot) = await muayene.YapayZekaDenemesiAsync(not);
+                ek.Add($"yedek-sure={saat.Elapsed.TotalSeconds:0.0}sn durum=[{durum}] not-korundu={kalanNot == not} " +
+                       $"taslak=[{taslak.Replace('\r', ' ').Replace('\n', ' ')[..Math.Min(160, taslak.Length)]}]");
+                pencere.Refresh();
+                await Task.Delay(1500);
+            }
             else if (etiket.StartsWith("test-randevu"))
             {
                 await pencere.GosterAsync(EkranTuru.AnaEkran);
