@@ -43,6 +43,7 @@ Sınıflar ve nesneler, kapsülleme (property + doğrulama), kalıtım ve çok b
 - GitHub deposu: https://github.com/JuseufLeo/VetNova (şimdilik **gizli**). İçinde README ve Visual Studio `.gitignore` şablonu var.
 - **Uygulamayı test etme kuralları:**
   - Uygulamayı `dotnet run` ile ya da Claude'un kendi ortamından başlatma. Her zaman masaüstündeki **VetNova** kısayolunu (demo verisi için **VetNova - Demo verisini yenile** kısayolunu) Gezgin üzerinden aç: `explorer.exe "%USERPROFILE%\Desktop\VetNova.lnk"`.
+  - `dotnet test` çalıştırmadan önce VetNova'yı kapat ve iki LocalDB'yi de durdur.
   - Her işin sonunda **iki LocalDB'yi de durdur**: Claude'un kendi ortamındaki (`sqllocaldb stop MSSQLLocalDB -k`) ve kullanıcının ortamındaki (aynı komutu içeren geçici bir `.bat` dosyasını `explorer.exe` ile açarak). Durdurmadan önce açık VetNova penceresini kapat.
   - Neden: Claude masaüstü uygulaması ayrı bir LocalDB kaydı (ayrı `MSSQLLocalDB` örneği) kullanır. İki örnek aynı `VetNovaDb.mdf` dosyasını açarsa biri dosyayı kilitler ve diğeri "Veritabanına bağlanılamadı" hatası verir.
 - **DevExpress henüz kurulu değil.** 30 günlük deneme süresi kurulunca başlıyor. Kullanıcı kararı: DevExpress **en son**, arayüz aşamasına gelince kurulacak. O aşamaya kadar DevExpress paketi ekleme.
