@@ -15,14 +15,6 @@ static class Program
         Olcum.Baslat();
         ApplicationConfiguration.Initialize();
 
-        // DevExpress görünümü: WXI teması, vurgu rengi tasarımdaki mor.
-        DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle(DevExpress.LookAndFeel.SkinStyle.WXI);
-        DevExpress.XtraEditors.WindowsFormsSettings.SetAccentColor(Tema.Mor);
-
-        // Başlık çubuğunu DevExpress teması yerine Windows çizsin; böylece tasarımdaki koyu laciverte boyanabilir
-        // (bkz. PencereBasligi). Tema, pencerenin içini çizmeye devam eder.
-        DevExpress.XtraEditors.WindowsFormsSettings.DisableFormSkins();
-
         // Yakalanmamış bir hata olursa program kapanmasın; kullanıcıya anlaşılır bir mesaj gösterilsin.
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => HataGoster(e.Exception);
@@ -30,25 +22,22 @@ static class Program
         if (args.Contains(DemoYenileKomutu, StringComparer.OrdinalIgnoreCase))
             DemoVerisiniYenile();
 
-        try
-        {
-            // Veritabanı yoksa oluşturulur, boşsa örnek veri eklenir (Business katmanı üzerinden).
-            var dbBaslangic = Olcum.Simdi;
-            UygulamaBaslatici.Baslat();
-            Olcum.Kaydet("db", Olcum.Simdi - dbBaslangic);
-        }
-        catch (Exception hata)
-        {
-            HataGoster(hata);
-            return; // Veritabanı olmadan uygulama çalışamaz.
-        }
+        // Karşılama ekranı açılır; veritabanı hazırlığı ve ana pencere onun arkasında hazırlanır (bkz. BaslangicBaglami).
+        Application.Run(new BaslangicBaglami());
+    }
 
-        // Yapay zeka modeli arka planda belleğe yüklenir; pencere bunu beklemeden açılır.
-        UygulamaBaslatici.YapayZekayiArkaPlandaIsit();
+    /// <summary>
+    /// DevExpress görünümü: WXI teması, vurgu rengi tasarımdaki mor. Karşılama ekranı göründükten sonra,
+    /// ilk DevExpress kontrolü oluşturulmadan önce çağrılır (tema yüklemesi karşılama ekranını geciktirmesin).
+    /// </summary>
+    internal static void TemayiAyarla()
+    {
+        DevExpress.LookAndFeel.UserLookAndFeel.Default.SetSkinStyle(DevExpress.LookAndFeel.SkinStyle.WXI);
+        DevExpress.XtraEditors.WindowsFormsSettings.SetAccentColor(Tema.Mor);
 
-        var pencere = new AnaPencere();
-        Olcum.Isaretle("pencereolustu");
-        Application.Run(pencere);
+        // Başlık çubuğunu DevExpress teması yerine Windows çizsin; böylece tasarımdaki koyu laciverte boyanabilir
+        // (bkz. PencereBasligi). Tema, pencerenin içini çizmeye devam eder.
+        DevExpress.XtraEditors.WindowsFormsSettings.DisableFormSkins();
     }
 
     /// <summary>
