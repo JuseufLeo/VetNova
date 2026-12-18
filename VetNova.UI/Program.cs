@@ -12,6 +12,7 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        Olcum.Baslat();
         ApplicationConfiguration.Initialize();
 
         // DevExpress görünümü: WXI teması, vurgu rengi tasarımdaki mor.
@@ -32,7 +33,9 @@ static class Program
         try
         {
             // Veritabanı yoksa oluşturulur, boşsa örnek veri eklenir (Business katmanı üzerinden).
+            var dbBaslangic = Olcum.Simdi;
             UygulamaBaslatici.Baslat();
+            Olcum.Kaydet("db", Olcum.Simdi - dbBaslangic);
         }
         catch (Exception hata)
         {
@@ -43,7 +46,9 @@ static class Program
         // Yapay zeka modeli arka planda belleğe yüklenir; pencere bunu beklemeden açılır.
         UygulamaBaslatici.YapayZekayiArkaPlandaIsit();
 
-        Application.Run(new AnaPencere());
+        var pencere = new AnaPencere();
+        Olcum.Isaretle("pencereolustu");
+        Application.Run(pencere);
     }
 
     /// <summary>

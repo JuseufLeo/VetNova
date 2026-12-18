@@ -74,6 +74,9 @@ public class AnaEkran : EkranTemeli
 
     public override string Baslik => "Ana ekran";
 
+    /// <summary>Günün özetini hazırlayan arka plan işi (ölçüm, yapay zeka süresini açılıştan ayrı yazabilsin diye).</summary>
+    internal Task OzetGorevi { get; private set; } = Task.CompletedTask;
+
     /// <summary>Ekrana her girişte sayılar ve tablo yenilenir; yapay zeka özeti ekranı bekletmeden arka planda gelir.</summary>
     public override async Task YenileAsync()
     {
@@ -88,7 +91,7 @@ public class AnaEkran : EkranTemeli
         TabloyuFiltrele();
         GrafigiDoldur(_pano);
 
-        _ = GunOzetiniGosterAsync(yenidenHazirla: false); // Beklenmez: ekran hemen kullanılabilir
+        OzetGorevi = GunOzetiniGosterAsync(yenidenHazirla: false); // Beklenmez: ekran hemen kullanılabilir
     }
 
     // ---------------- Üst satır ----------------

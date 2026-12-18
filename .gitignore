@@ -434,3 +434,7 @@ secrets.json
 # LocalDB veritabanı dosyaları (zaten yukarıda var, açıkça burada da belirtildi)
 *.mdf
 *.ldf
+
+# Performans ölçümü: ölçüm modunu açan dosya ve sonuçlar (yerel, GitHub'a gitmez)
+olcum.ac
+olcum-sonuclari*.txt

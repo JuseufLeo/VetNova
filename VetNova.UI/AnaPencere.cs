@@ -59,10 +59,16 @@ public class AnaPencere : XtraForm
         });
         _ekranlar.EkranDegisti += ekran => Text = $"VetNova — {ekran.Baslik}";
 
+        Shown += (_, _) => Olcum.Isaretle("pencere");
         Load += async (_, _) =>
         {
+            Olcum.Isaretle("load");
+            Olcum.DonmaIzleyicisiniBaslat(this);
             HekimAvatariniAyarla();
             await GosterAsync(EkranTuru.AnaEkran);
+            Olcum.Isaretle("anaekran");
+            if (Olcum.Etkin)
+                await OlcumSenaryosu.CalistirAsync(this);
         };
     }
 
@@ -92,6 +98,12 @@ public class AnaPencere : XtraForm
 
     internal static string BasHarfler(string adSoyad)
         => string.Concat(adSoyad.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0], new System.Globalization.CultureInfo("tr-TR"))));
+
+    /// <summary>Ana ekrandan sonra diğer ekranları arka planda hazırlayan iş (ölçüm senaryosu bitmesini bekler).</summary>
+    internal Task HazirlikGorevi { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Açılmış bir ekran (ölçüm senaryosu ana ekranın yapay zeka özetini bekleyebilsin diye).</summary>
+    internal EkranTemeli? Ekran(EkranTuru tur) => _ekranlar.Getir(tur);
 
     /// <summary>Başka ekranlar da (ör. ana ekrandaki "Muayeneyi başlat") ekran değiştirmek için bunu çağırır.</summary>
     public async Task GosterAsync(EkranTuru tur)
