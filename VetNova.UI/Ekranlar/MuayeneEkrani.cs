@@ -78,7 +78,7 @@ public class MuayeneEkrani : EkranTemeli
     private readonly GridControl _kalemTablosu = new();
     private readonly GridView _kalemGorunumu = new();
     private readonly LabelControl _toplam = Etiket("0 ₺", 18f, FontStyle.Bold, Tema.KoyuMetin, tekSatir: true);
-    private readonly SimpleButton _faturaKes = IkincilDugme("Fatura kes", 120);
+    private readonly SimpleButton _faturaKes = IkincilDugme("Fatura kes", 140);
     private readonly SimpleButton _tamamla = AnaDugme("Muayeneyi tamamla");
 
     // ----- Sağ: yapay zeka paneli -----
@@ -293,9 +293,9 @@ public class MuayeneEkrani : EkranTemeli
             .ToList();
         _toplam.Text = $"{m.ToplamTutar().ToString("N0", Turkce)} ₺";
 
+        // Fatura kesildiyse düğme "Faturaya git" olur: ödeme ve PDF için Faturalar ekranına tek tıkla geçilir.
         bool faturaVar = m.Fatura is not null;
-        _faturaKes.Text = faturaVar ? "Fatura kesildi ✓" : "Fatura kes";
-        _faturaKes.Enabled = !faturaVar;
+        _faturaKes.Text = faturaVar ? "Faturaya git  →" : "Fatura kes";
         foreach (var kontrol in new Control[] { _hizmetSecimi, _doz, _adet, _kalemEkle, _kalemSil })
             kontrol.Enabled = !faturaVar;
     }
@@ -457,6 +457,18 @@ public class MuayeneEkrani : EkranTemeli
 
     // ================= Fatura ve tamamlama =================
 
+    /// <summary>Fatura yoksa keser; kesilmişse Faturalar ekranında o faturayı açar.</summary>
+    private async Task FaturaKesVeyaGitAsync()
+    {
+        if (_muayene?.Fatura is { } fatura)
+        {
+            if (FindForm() is AnaPencere pencere)
+                await pencere.FaturayiAcAsync(fatura.Id);
+            return;
+        }
+        await FaturaKesAsync();
+    }
+
     private async Task FaturaKesAsync()
     {
         if (_muayeneId is not { } id || _muayene is null || !await KaydetAsync(sessiz: false))
@@ -467,9 +479,12 @@ public class MuayeneEkrani : EkranTemeli
         {
             var fatura = await Task.Run(() => _faturalar.FaturaKes(id));
             await KalemleriYenileAsync();
-            MessageBox.Show($"Fatura kesildi: {fatura.Toplam.ToString("N0", Turkce)} ₺ ({fatura.Durum.GorunenAd()}).\n\n" +
-                            "Ödeme alma ve PDF çıktısı Faturalar ekranında yapılacak.",
-                "VetNova - Fatura", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            var cevap = MessageBox.Show(FindForm(),
+                $"Fatura kesildi: {fatura.FaturaNo}, {fatura.Toplam.ToString("N2", Turkce)} ₺ ({fatura.Durum.GorunenAd()}).\n\n" +
+                "Ödeme almak ve PDF oluşturmak için faturaya gidilsin mi?",
+                "VetNova - Fatura", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (cevap == DialogResult.Yes && FindForm() is AnaPencere pencere)
+                await pencere.FaturayiAcAsync(fatura.Id);
         }
         catch (Exception hata)
         {
@@ -785,7 +800,7 @@ public class MuayeneEkrani : EkranTemeli
         _tamamla.Margin = new Padding(0, 4, 0, 0);
         _tamamla.Width = 180;
         _tamamla.Appearance.BackColor = Tema.KoyuMetin; // Tasarımdaki gibi koyu düğme
-        _faturaKes.Click += async (_, _) => await FaturaKesAsync();
+        _faturaKes.Click += async (_, _) => await FaturaKesVeyaGitAsync();
         _tamamla.Click += async (_, _) => await TamamlaAsync();
         alt.Controls.Add(toplamKutusu, 0, 0);
         alt.Controls.Add(_faturaKes, 1, 0);
