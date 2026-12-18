@@ -55,7 +55,7 @@ public class AnaPencere : XtraForm
             [EkranTuru.Takvim] = () => new TakvimEkrani(),
             [EkranTuru.Muayene] = () => new MuayeneEkrani(),
             [EkranTuru.Asilar] = () => new HazirlaniyorEkrani("Aşılar ve hatırlatmalar", "Aşısı yaklaşan hayvanlar ve sahiplerine hatırlatma mesajları burada olacak."),
-            [EkranTuru.Faturalar] = () => new HazirlaniyorEkrani("Faturalar", "Faturalar ve bekleyen ödemeler burada olacak."),
+            [EkranTuru.Faturalar] = () => new FaturalarEkrani(),
             [EkranTuru.Raporlar] = () => new HazirlaniyorEkrani("Raporlar", "Muayene ve fatura PDF raporları burada olacak."),
         });
         _ekranlar.EkranDegisti += ekran =>
@@ -78,7 +78,7 @@ public class AnaPencere : XtraForm
             // Bilgi amaçlı "Hazırlanıyor" ekranları zaten hafif olduğu için sıraya alınmaz.
             if (!_kapanis.IsCancellationRequested)
                 HazirlikGorevi = _ekranlar.ArkaPlandaHazirlaAsync(
-                    [EkranTuru.Takvim, EkranTuru.Hastalar, EkranTuru.Muayene], _kapanis.Token);
+                    [EkranTuru.Takvim, EkranTuru.Hastalar, EkranTuru.Muayene, EkranTuru.Faturalar], _kapanis.Token);
 
             if (Olcum.Etkin)
                 await OlcumSenaryosu.CalistirAsync(this);
@@ -168,6 +168,18 @@ public class AnaPencere : XtraForm
             await muayene.RandevudanAcAsync(randevuId.Value);
         else if (hayvanId is not null)
             await muayene.HastaIcinAcAsync(hayvanId.Value);
+    }
+
+    /// <summary>
+    /// Faturalar ekranına geçer ve faturayı seçili açar (muayene ekranındaki "Faturaya git").
+    /// Seçim ekran gösterilmeden önce yapılır; böylece veri tek seferde, doğru faturayla okunur.
+    /// </summary>
+    public async Task FaturayiAcAsync(int faturaId)
+    {
+        _ekranlar.Kur(EkranTuru.Faturalar);
+        if (_ekranlar.Getir(EkranTuru.Faturalar) is FaturalarEkrani faturalar)
+            faturalar.FaturayiSec(faturaId);
+        await GosterAsync(EkranTuru.Faturalar);
     }
 
     /// <summary>Hastalar ekranına geçip hastanın kartını açar (muayene ekranındaki "Tüm geçmiş").</summary>

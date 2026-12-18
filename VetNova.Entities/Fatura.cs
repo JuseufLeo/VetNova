@@ -45,11 +45,20 @@ public class Fatura : BaseEntity
     /// <summary>Ödeme alır. Tutar 0'dan büyük olmalı ve kalan borcu aşmamalıdır.</summary>
     public void OdemeAl(decimal tutar)
     {
-        Dogrula.Pozitif(tutar, "Ödeme tutarı");
-        if (tutar > Kalan)
-            throw new GecersizVeriException("Ödeme tutarı", $"Ödeme tutarı kalan borçtan ({Kalan:N2} TL) fazla olamaz.");
+        OdemeTutariniDogrula(tutar, Kalan);
         Odenen += tutar;
         DurumGuncelle();
+    }
+
+    /// <summary>
+    /// Ödeme tutarı kuralı tek yerde: 0'dan büyük olmalı, kalan borcu aşmamalı.
+    /// Ekran da onay sormadan önce bunu çağırır; böylece hatalı tutar için boşuna onay sorulmaz.
+    /// </summary>
+    public static void OdemeTutariniDogrula(decimal tutar, decimal kalan)
+    {
+        Dogrula.Pozitif(tutar, "Ödeme tutarı");
+        if (tutar > kalan)
+            throw new GecersizVeriException("Ödeme tutarı", $"Ödeme tutarı kalan borçtan ({kalan:N2} TL) fazla olamaz.");
     }
 
     private void DurumGuncelle()
