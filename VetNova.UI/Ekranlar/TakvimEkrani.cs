@@ -76,7 +76,7 @@ public class TakvimEkrani : EkranTemeli
     public override async Task YenileAsync()
     {
         if (_hekimKutulari.Count == 0)
-            HekimleriYukle();
+            await HekimleriYukleAsync();
         await VeriyiYukleAsync();
     }
 
@@ -97,6 +97,25 @@ public class TakvimEkrani : EkranTemeli
     // ---------------- Takvim (DevExpress SchedulerControl) ----------------
 
     private void TakvimiAyarla()
+    {
+        // Performans: takvim her ayar değişikliğinde kendini baştan hesaplıyordu (satır başına ~0,2 sn, toplam ~2 sn).
+        // Ayarlar BeginInit/BeginUpdate ile toplanır, hesap EndUpdate/EndInit'te bir kez yapılır.
+        ((System.ComponentModel.ISupportInitialize)_takvim).BeginInit();
+        ((System.ComponentModel.ISupportInitialize)_ayTakvimi).BeginInit();
+        _takvim.BeginUpdate();
+        try
+        {
+            TakvimAyarlariniUygula();
+        }
+        finally
+        {
+            _takvim.EndUpdate();
+            ((System.ComponentModel.ISupportInitialize)_ayTakvimi).EndInit();
+            ((System.ComponentModel.ISupportInitialize)_takvim).EndInit();
+        }
+    }
+
+    private void TakvimAyarlariniUygula()
     {
         _takvim.DataStorage = _depo;
         _takvim.Dock = DockStyle.Fill;
@@ -758,13 +777,16 @@ public class TakvimEkrani : EkranTemeli
         _bosSaatler.ResumeLayout();
     }
 
-    private void HekimleriYukle()
+    /// <summary>Hekim listesi arka planda okunur (ekran donmasın), kutular arayüzde oluşturulur.</summary>
+    private async Task HekimleriYukleAsync()
     {
         try
         {
+            var hekimler = await Task.Run(() => new VeterinerServisi().Listele());
+            if (_hekimKutulari.Count > 0)
+                return; // Bu arada (ör. hızlı ekran geçişinde) başka bir çağrı listeyi doldurdu
             _hekimListesi.Controls.Clear();
-            _hekimKutulari.Clear();
-            foreach (var hekim in new VeterinerServisi().Listele())
+            foreach (var hekim in hekimler)
             {
                 var kutu = new CheckEdit { Text = hekim.GosterimAdi(), Checked = true, Width = 220, Margin = new Padding(0, 0, 0, 2), BackColor = Color.White };
                 kutu.Properties.Appearance.Font = new Font("Segoe UI", 10f);
