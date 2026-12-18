@@ -77,6 +77,13 @@ public class VarlikTestleri
     }
 
     [Fact]
+    public void Fatura_numarasi_yil_ve_alti_haneli_sirayla_uretilir()
+    {
+        Assert.Equal("VN-2026-000042", Fatura.NumaraUret(new DateTime(2026, 12, 18), 42));
+        Assert.Equal("VN-2025-123456", Fatura.NumaraUret(new DateTime(2025, 1, 1), 123456));
+    }
+
+    [Fact]
     public void Fatura_borctan_fazla_odeme_almaz_ve_durumunu_kendisi_gunceller()
     {
         var fatura = new Fatura { Toplam = 1000 };

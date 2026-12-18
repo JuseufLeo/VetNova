@@ -34,6 +34,14 @@ public class Fatura : BaseEntity
     /// <summary>Henüz ödenmemiş tutar.</summary>
     public decimal Kalan => Toplam - Odenen;
 
+    /// <summary>
+    /// Ekranda ve PDF'te görünen fatura numarası (ör. "VN-2026-000042"). Ayrı bir sütun olarak saklanmaz;
+    /// yılı ve veritabanı numarasından üretilir, böylece iki faturanın numarası asla çakışmaz.
+    /// </summary>
+    public string FaturaNo => NumaraUret(Tarih, Id);
+
+    public static string NumaraUret(DateTime tarih, int id) => $"VN-{tarih.Year}-{id:D6}";
+
     /// <summary>Ödeme alır. Tutar 0'dan büyük olmalı ve kalan borcu aşmamalıdır.</summary>
     public void OdemeAl(decimal tutar)
     {
