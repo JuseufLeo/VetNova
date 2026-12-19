@@ -1,7 +1,9 @@
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraEditors.DXErrorProvider;
 using DevExpress.XtraLayout;
 using DevExpress.XtraLayout.Utils;
+using VetNova.Business;
 using VetNova.Entities;
 using static VetNova.UI.Arayuz;
 
@@ -161,4 +163,35 @@ public abstract class KayitFormu : XtraForm
             return sayi;
         throw new GecersizVeriException(alanAdi, $"{alanAdi} bir sayı olmalıdır (ör. 4,2).");
     }
+
+    // ---------------- Seçim kutuları (hasta, hekim, aşı) ----------------
+
+    /// <summary>Yazdıkça süzülen seçim kutusu hazırlar.</summary>
+    protected static void SecimKutusu(LookUpEdit kutu, string ipucu)
+    {
+        kutu.Properties.DisplayMember = nameof(Secenek.Gosterim);
+        kutu.Properties.ValueMember = nameof(Secenek.Id);
+        kutu.Properties.NullText = string.Empty;
+        kutu.Properties.NullValuePrompt = ipucu;
+        kutu.Properties.SearchMode = SearchMode.AutoFilter; // Yazdıkça liste süzülür (adın herhangi bir yerinde)
+        kutu.Properties.TextEditStyle = TextEditStyles.Standard;
+        kutu.Properties.ShowHeader = false;
+        kutu.Properties.Columns.Add(new LookUpColumnInfo(nameof(Secenek.Gosterim)));
+    }
+
+    protected static List<Secenek> HastaSecenekleri()
+        => new HayvanServisi().HastaListesi()
+            .OrderBy(h => h.Ad, StringComparer.Create(new System.Globalization.CultureInfo("tr-TR"), true))
+            .Select(h => new Secenek(h.Id, $"{h.Ad} · {h.IrkVeyaTur} · {h.SahipAdi}"))
+            .ToList();
+
+    protected static List<Secenek> HekimSecenekleri()
+        => new VeterinerServisi().Listele().Select(v => new Secenek(v.Id, v.GosterimAdi())).ToList();
+
+    /// <summary>Son eklenen iki alanı aynı satıra koyar (form kısa kalsın, küçük ekranlara sığsın).</summary>
+    protected void YanYana(BaseEdit sol, BaseEdit sag)
+        => Yerlesim.GetItemByControl(sag).Move(Yerlesim.GetItemByControl(sol), InsertType.Right);
+
+    /// <summary>Seçim kutusundaki bir satır.</summary>
+    public sealed record Secenek(int Id, string Gosterim);
 }

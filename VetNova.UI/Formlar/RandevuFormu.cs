@@ -152,39 +152,16 @@ public class RandevuFormu : KayitFormu
 
     // ---------------- Seçim kutuları ----------------
 
-    private static void SecimKutusu(LookUpEdit kutu, string ipucu)
-    {
-        kutu.Properties.DisplayMember = nameof(Secenek.Gosterim);
-        kutu.Properties.ValueMember = nameof(Secenek.Id);
-        kutu.Properties.NullText = string.Empty;
-        kutu.Properties.NullValuePrompt = ipucu;
-        kutu.Properties.SearchMode = SearchMode.AutoFilter; // Yazdıkça liste süzülür (adın herhangi bir yerinde)
-        kutu.Properties.TextEditStyle = TextEditStyles.Standard;
-        kutu.Properties.ShowHeader = false;
-        kutu.Properties.Columns.Add(new LookUpColumnInfo(nameof(Secenek.Gosterim)));
-    }
-
     private void SecenekleriYukle()
     {
         try
         {
-            _hasta.Properties.DataSource = new HayvanServisi().HastaListesi()
-                .OrderBy(h => h.Ad, StringComparer.Create(Turkce, true))
-                .Select(h => new Secenek(h.Id, $"{h.Ad} · {h.IrkVeyaTur} · {h.SahipAdi}"))
-                .ToList();
-            _hekim.Properties.DataSource = new VeterinerServisi().Listele()
-                .Select(v => new Secenek(v.Id, v.GosterimAdi()))
-                .ToList();
+            _hasta.Properties.DataSource = HastaSecenekleri();
+            _hekim.Properties.DataSource = HekimSecenekleri();
         }
         catch (Exception hata)
         {
             Program.HataGoster(hata);
         }
     }
-
-    /// <summary>Son eklenen iki alanı aynı satıra koyar (form kısa kalsın, küçük ekranlara sığsın).</summary>
-    private void YanYana(BaseEdit sol, BaseEdit sag)
-        => Yerlesim.GetItemByControl(sag).Move(Yerlesim.GetItemByControl(sol), DevExpress.XtraLayout.Utils.InsertType.Right);
-
-    private sealed record Secenek(int Id, string Gosterim);
 }

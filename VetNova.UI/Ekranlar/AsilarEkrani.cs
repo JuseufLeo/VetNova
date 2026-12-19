@@ -48,12 +48,13 @@ public partial class AsilarEkrani : EkranTemeli
     private readonly GridControl _tablo = new() { Dock = DockStyle.Fill };
     private readonly GridView _gorunum;
     private readonly LabelControl _bosMesaj = Etiket(string.Empty, 10.5f, FontStyle.Regular, Tema.GriMetin, tekSatir: true);
+    private readonly SimpleButton _yeniKayit = AnaDugme("+  Yeni aşı kaydı");
     private readonly System.Windows.Forms.Timer _aramaZamanlayici = new() { Interval = 250 };
     private readonly TableLayoutPanel _kok = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Tema.Zemin };
 
     private int _listeYuklemeNo;
     private AsiListesiSatiri? _secili;
-    private bool _listeDolduruluyor, _filtreSessiz;
+    private bool _listeDolduruluyor, _filtreSessiz, _kayitAciliyor;
 
     public AsilarEkrani()
     {
@@ -132,14 +133,46 @@ public partial class AsilarEkrani : EkranTemeli
         _secili = sira >= 0 ? satirlar[sira] : null;
     }
 
+    /// <summary>
+    /// "Yeni aşı kaydı": seçenekler arka planda okunur, sonra form açılır. Kaydedilince liste ve sayılar yenilenir.
+    /// </summary>
+    private async Task YeniKayitAsync()
+    {
+        if (_kayitAciliyor)
+            return;
+        _kayitAciliyor = true;
+        _yeniKayit.Enabled = false;
+        try
+        {
+            var secenekler = await Task.Run(AsiKaydiFormu.SecenekleriOku);
+            if (IsDisposed)
+                return;
+            using var form = new AsiKaydiFormu(secenekler, _secili?.HayvanId, _secili?.AsiId);
+            if (form.ShowDialog(FindForm()) != DialogResult.OK)
+                return;
+            await YenileAsync();
+            _altBaslik.Text = $"✓ {form.KayitOzeti}";
+        }
+        catch (Exception hata)
+        {
+            Program.HataGoster(hata);
+        }
+        finally
+        {
+            _kayitAciliyor = false;
+            _yeniKayit.Enabled = true;
+        }
+    }
+
     // ================= Kurulum =================
 
     private Control UstSatirOlustur()
     {
-        var satir = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, BackColor = Tema.Zemin, Margin = new Padding(0) };
+        var satir = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, BackColor = Tema.Zemin, Margin = new Padding(0) };
         satir.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        satir.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 280));
+        satir.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 260));
         satir.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 200));
+        satir.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
 
         var yazilar = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Zemin, Margin = new Padding(0) };
         var baslik = Etiket(Baslik, 20f, FontStyle.Bold, Tema.KoyuMetin, tekSatir: true);
@@ -169,9 +202,14 @@ public partial class AsilarEkrani : EkranTemeli
         _durumFiltresi.Margin = new Padding(0, 6, 0, 0);
         _durumFiltresi.SelectedIndex = 0; // Olaylar kurucuda daha sonra bağlanır; burada yükleme başlamaz.
 
+        _yeniKayit.Anchor = AnchorStyles.Right | AnchorStyles.Top;
+        _yeniKayit.Margin = new Padding(0, 4, 0, 0);
+        _yeniKayit.Click += async (_, _) => await YeniKayitAsync();
+
         satir.Controls.Add(yazilar, 0, 0);
         satir.Controls.Add(_arama, 1, 0);
         satir.Controls.Add(_durumFiltresi, 2, 0);
+        satir.Controls.Add(_yeniKayit, 3, 0);
         return satir;
     }
 
