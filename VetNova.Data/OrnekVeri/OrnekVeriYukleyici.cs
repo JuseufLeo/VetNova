@@ -219,11 +219,11 @@ public static partial class OrnekVeriYukleyici
 
         // Önümüzdeki 14 gün: günde 3-5 randevu (ayrı dosyada). Demo hayvanları (Duman, Mia, Boncuk) karışmasın diye havuz dışında.
         var gelecekHavuzu = new List<Hayvan> { limon, pamuk, findik, tosbi, karamel };
-        gelecekHavuzu.AddRange(sonIkiHafta.Hayvanlar);
+        gelecekHavuzu.AddRange(sonIkiHafta.Hayvanlar.Where(h => h.OlusturmaTarihi < bugun.AddDays(-14))); // Yeni kayıtlar hariç
         var gelecekler = randevular.Where(r => r.Tarih.Date > bugun).ToList();
         randevular.AddRange(GelecekIkiHaftayiOlustur(gelecekHavuzu, drAhmet, drElif, bugun, gelecekler));
 
-        // ---------- Aşı kayıtları (bazıları yaklaşan, biri gecikmiş) ----------
+        // ---------- Aşı kayıtları (toplam 5 gecikmiş, 8 yaklaşan; demo hastaları dışındakiler ayrı hasta ve sahiplerde) ----------
         var asiKayitlari = new List<AsiKaydi>
         {
             AsiKaydiOlustur(duman, kuduz, drAhmet, bugun.AddDays(-350)),       // 15 gün sonra: yaklaşıyor

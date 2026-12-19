@@ -74,7 +74,9 @@ public class SunumGunuVerisiTestleri(SunumVeritabani vt) : IClassFixture<SunumVe
             Assert.All(o.ParaDilimleri, d => Assert.True(d.Kesilen > 0));
             Assert.InRange(o.Muayene.Yuzde!.Value, 1, 45); // Hafif artış
             Assert.NotNull(o.Kesilen.Yuzde);
-            if (donem == IstatistikDonemi.Son3Ay)
+            if (donem == IstatistikDonemi.BuAy)
+                Assert.InRange(o.YeniHasta.Yuzde!.Value, -10, 30); // Önceki aya yakın ya da biraz fazla
+            else
                 Assert.InRange(o.YeniHasta.Yuzde!.Value, -20, 60); // Yeni kayıtlar ilk haftalara yığılmaz
         }
     }

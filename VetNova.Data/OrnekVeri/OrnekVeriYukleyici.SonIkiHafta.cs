@@ -5,6 +5,7 @@ namespace VetNova.Data.OrnekVeri;
 /// <summary>
 /// Örnek verinin "son 2 hafta" bölümü: kliniğin günlük akışını gerçekçi göstermek için
 /// ek sahipler/hayvanlar ve son 14 güne dağılmış muayeneler üretir (günde 3-6 hasta).
+/// Bu muayenelerin birkaçı kliniğe ilk kez gelen, o gün kaydedilen hastalardır ("Yeni hasta" sayısı buradan gelir).
 /// Böylece ana ekrandaki haftalık grafik dolu görünür ve geçen haftayla karşılaştırma anlamlı olur.
 ///
 /// Rastgele sayı kullanılmaz: aynı gün yüklenen veri her seferinde aynıdır (demo ve testler için önemli).
@@ -37,6 +38,22 @@ public static partial class OrnekVeriYukleyici
     // Gün başına muayene sayısı: önce 13-7 gün öncesi (geçen hafta), sonra 6-1 gün öncesi (bu hafta).
     // Geçen hafta 26, bu hafta 28 + bugün tamamlanan 2 = 30 hasta: grafikte yaklaşık %15 artış.
     private static readonly int[] GunlukMuayeneSayisi = { 3, 4, 5, 3, 4, 4, 3, /* bu hafta */ 5, 4, 5, 4, 6, 4 };
+
+    /// <summary>Son 2 haftada kliniğe ilk kez gelen hasta. Gun: GunlukMuayeneSayisi dizisindeki sıra (0 = 13 gün önce).</summary>
+    private sealed record YeniKayit(int Gun, string Sahip, string Telefon, string Ad, HayvanTuru Tur, string Irk,
+                                    Cinsiyet Cinsiyet, int YasGun, decimal Kilo, int VakaNo);
+
+    // İki haftaya eşit yayılır: ay başında da ay sonunda da "bu ay yeni hasta" önceki aya yakın kalır.
+    private static readonly YeniKayit[] YeniKayitlar =
+    [
+        new(0, "Tuna Bilgin", "0555 000 31 01", "Kurabiye", HayvanTuru.Kopek, "Melez", Cinsiyet.Erkek, 210, 11.4m, 0),
+        new(2, "Melis Çetin", "0555 000 31 02", "Latte", HayvanTuru.Kedi, "Scottish Fold", Cinsiyet.Disi, 400, 3.6m, 1),
+        new(4, "Arda Güler", "0555 000 31 03", "Pırtık", HayvanTuru.Kedi, "Tekir", Cinsiyet.Erkek, 150, 2.4m, 4),
+        new(5, "Sevgi Ateş", "0555 000 31 04", "Bambam", HayvanTuru.Kopek, "Cocker Spaniel", Cinsiyet.Erkek, 900, 12.8m, 1),
+        new(7, "Koray Deniz", "0555 000 31 05", "Melodi", HayvanTuru.Kus, "Kanarya", Cinsiyet.Bilinmiyor, 300, 0.03m, 1),
+        new(9, "Esra Toprak", "0555 000 31 06", "Mırnav", HayvanTuru.Kedi, "Melez", Cinsiyet.Disi, 700, 3.9m, 0),
+        new(11, "Yiğit Sarı", "0555 000 31 07", "Çorap", HayvanTuru.Kopek, "Terrier", Cinsiyet.Disi, 500, 7.9m, 4),
+    ];
 
     private static readonly TimeSpan[] Saatler =
     {
@@ -109,7 +126,7 @@ public static partial class OrnekVeriYukleyici
 
     /// <summary>
     /// Ek sahip ve hayvanları oluşturur, son 13 güne muayeneleri dağıtır ve bugün tamamlanan aşı ziyaretini ekler.
-    /// Her hayvan sırayla gelir: 1. ziyaret bir şikayet, ~5 gün sonraki 2. ziyaret kontrol, 3. ziyaret aşı / rutin kontrol.
+    /// Her günün son hastası yeni kayıt olabilir (YeniKayitlar). Diğer hayvanlar sırayla gelir: 1. ziyaret bir şikayet, ~5 gün sonraki 2. ziyaret kontrol, 3. ziyaret aşı / rutin kontrol.
     /// </summary>
     private static SonIkiHaftaVerisi SonIkiHaftayiOlustur(Katalog k, DateTime bugun, out Dictionary<string, Hayvan> hayvanlar)
     {
@@ -129,7 +146,7 @@ public static partial class OrnekVeriYukleyici
                 OlusturmaTarihi = sahip.OlusturmaTarihi,
             });
 
-        // Kayıtlar geçmiş aylarda: "Bu ay yeni hasta" sayısı değişmez.
+        // Kliniğin eski hastaları: kayıtları geçmiş aylarda, "Bu ay yeni hasta" sayısına girmezler.
         var selin = S("Selin Aydın", "0555 000 30 01", "selin.aydin@example.com", 16);
         H(selin, "Zeytin", HayvanTuru.Kedi, "Tekir", Cinsiyet.Disi, new DateTime(2019, 11, 3), 4.6m, kisir: true);
         H(selin, "Biber", HayvanTuru.Kemirgen, "Ginepig", Cinsiyet.Erkek, new DateTime(2024, 2, 15), 0.95m);
@@ -175,7 +192,12 @@ public static partial class OrnekVeriYukleyici
         for (int g = 0; g < GunlukMuayeneSayisi.Length; g++)
         {
             var gun = bugun.AddDays(-(GunlukMuayeneSayisi.Length - g)); // 13 gün önceden düne
-            for (int i = 0; i < GunlukMuayeneSayisi[g]; i++, sira++)
+            var yeni = YeniKayitlar.FirstOrDefault(y => y.Gun == g);
+            int eskiHastaSayisi = GunlukMuayeneSayisi[g] - (yeni is null ? 0 : 1);
+            if (yeni is not null)
+                YeniHastaninIlkZiyareti(k, veri, yeni, gun, gun + Saatler[eskiHastaSayisi]);
+
+            for (int i = 0; i < eskiHastaSayisi; i++, sira++)
             {
                 int hayvanNo = sira % hayvanSayisi;
                 var tur = (sira / hayvanSayisi) switch { 0 => ZiyaretTuru.Ilk, 1 => ZiyaretTuru.Kontrol, _ => ZiyaretTuru.Rutin };
@@ -191,6 +213,20 @@ public static partial class OrnekVeriYukleyici
         Ziyaret(k, veri, hayvanlar["Gölge"], hayvanSayisi, ZiyaretTuru.Rutin, bugun.AddHours(9).AddMinutes(30), randevulu: true);
 
         return veri;
+    }
+
+    /// <summary>Sahibi ve hayvanı o gün kaydeder, ilk muayenesini ekler.</summary>
+    private static void YeniHastaninIlkZiyareti(Katalog k, SonIkiHaftaVerisi veri, YeniKayit y, DateTime gun, DateTime saat)
+    {
+        var sahip = new Sahip { AdSoyad = y.Sahip, Telefon = y.Telefon, OlusturmaTarihi = gun };
+        var hayvan = new Hayvan
+        {
+            Sahip = sahip, Ad = y.Ad, Tur = y.Tur, Irk = y.Irk, Cinsiyet = y.Cinsiyet, DogumTarihi = gun.AddDays(-y.YasGun), Kilo = y.Kilo,
+            OlusturmaTarihi = gun,
+        };
+        veri.Sahipler.Add(sahip);
+        veri.Hayvanlar.Add(hayvan);
+        Ziyaret(k, veri, hayvan, y.VakaNo, ZiyaretTuru.Ilk, saat, randevulu: true);
     }
 
     /// <summary>Tek bir ziyareti (randevu + muayene + kalemler + fatura, aşıysa aşı kaydı) oluşturur.</summary>
