@@ -173,7 +173,7 @@ public abstract class KayitFormu : XtraForm
         kutu.Properties.ValueMember = nameof(Secenek.Id);
         kutu.Properties.NullText = string.Empty;
         kutu.Properties.NullValuePrompt = ipucu;
-        kutu.Properties.SearchMode = SearchMode.AutoFilter; // Yazdıkça liste süzülür (adın herhangi bir yerinde)
+        kutu.Properties.SearchMode = SearchMode.AutoSearch; // Yazdıkça liste süzülür; AutoFilter eşleşme yokken alakasız bir satırı seçebiliyordu
         kutu.Properties.TextEditStyle = TextEditStyles.Standard;
         kutu.Properties.ShowHeader = false;
         kutu.Properties.Columns.Add(new LookUpColumnInfo(nameof(Secenek.Gosterim)));

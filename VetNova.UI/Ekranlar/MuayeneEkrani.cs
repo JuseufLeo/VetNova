@@ -970,7 +970,7 @@ public class MuayeneEkrani : EkranTemeli
         _hizmetSecimi.Properties.Columns.Add(new LookUpColumnInfo(nameof(Secenek.Ad), "Ad", 220));
         _hizmetSecimi.Properties.Columns.Add(new LookUpColumnInfo(nameof(Secenek.Tur), "Tür", 60));
         _hizmetSecimi.Properties.Columns.Add(new LookUpColumnInfo(nameof(Secenek.Fiyat), "Birim fiyat", 80));
-        _hizmetSecimi.Properties.SearchMode = SearchMode.AutoFilter;
+        _hizmetSecimi.Properties.SearchMode = SearchMode.AutoSearch; // AutoFilter eşleşme yokken alakasız bir ilacı seçebiliyordu
         _hizmetSecimi.Properties.TextEditStyle = TextEditStyles.Standard;
         _hizmetSecimi.Properties.PopupWidth = 380;
         _doz.Properties.NullValuePrompt = "Doz (örn. 2x1, 5 gün)";
