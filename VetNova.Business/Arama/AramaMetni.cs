@@ -38,6 +38,26 @@ internal static class AramaMetni
         }
     }
 
+    /// <summary>
+    /// Kelime, kökün tek harf hatalı yazılmışı mı ("kdi", "kopke" → "kedi", "köpek")? Kelimenin ekleri sayılmaz ("kdiler").
+    /// Üç harfli ve daha kısa köklerde tek harf başka bir kelime demektir; onlarda hata kabul edilmez.
+    /// </summary>
+    public static bool YazimHatasiOlabilir(string kelime, string kok)
+    {
+        var (k, hedef) = (Sade(kelime), Sade(kok));
+        return hedef.Length >= 4 && Enumerable.Range(hedef.Length - 1, 3).Any(n => n <= k.Length && TekHarfFarki(k[..n], hedef));
+    }
+
+    /// <summary>Bir harf eksik, fazla, farklı ya da yan yana iki harf yer değiştirmiş mi?</summary>
+    private static bool TekHarfFarki(string a, string b)
+    {
+        int bas = a.Zip(b).TakeWhile(h => h.First == h.Second).Count();
+        var (x, y) = (a[bas..], b[bas..]);
+        int son = x.Reverse().Zip(y.Reverse()).TakeWhile(h => h.First == h.Second).Count();
+        (x, y) = (x[..^son], y[..^son]);
+        return (x.Length <= 1 && y.Length <= 1) || (x.Length == 2 && y.Length == 2 && x[0] == y[1] && x[1] == y[0]);
+    }
+
     /// <summary>Sözlükte olmayan bir kelimenin kayıtlarda aranacak kökü: son ekler atılır ("akıntısı" → "akıntı").</summary>
     public static string Kok(string kelime)
     {

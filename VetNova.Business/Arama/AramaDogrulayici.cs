@@ -17,7 +17,8 @@ public sealed record AramaOnerisi
 /// <summary>
 /// Yapay zekanın önerisini süzgece çevirir. Kural: ölçütün cümlede karşılığı yoksa kabul edilmez ("kedi" geçmiyorsa
 /// "Tür: Kedi" olmaz); cümlede açıkça yazan ölçüt ise yapay zeka atlamış olsa da eklenir. Eş anlamlılar kabul edilir:
-/// "kusan" → kusma, "borcu olan" → ödenmemiş. Tarihi her zaman kodumuz hesaplar.
+/// "kusan" → kusma, "borcu olan" → ödenmemiş. Yazım hatası da karşılık sayılır, ama yalnızca yapay zeka ile yazım benzerliği
+/// aynı şeyi söylüyorsa: "kdi" + "Kedi" önerisi → kedi. Tarihi her zaman kodumuz hesaplar.
 /// </summary>
 internal static class AramaDogrulayici
 {
@@ -36,12 +37,29 @@ internal static class AramaDogrulayici
             return (new AramaSuzgeci(), ["olumsuz istek (\"olmayan\", \"hariç\" gibi)"]);
 
         var bilinmeyen = cumle.Bilinmeyenler.ToList();
+        bool HataliYazilmis(Func<string, bool> benziyor)
+        {
+            var kelime = bilinmeyen.FirstOrDefault(benziyor);
+            return kelime is not null && bilinmeyen.Remove(kelime);
+        }
+
+        var turler = AramaSozlugu.TurleriBul(kelimeler).ToList();
+        foreach (var tur in AramaSozlugu.TurleriBul(oneri.Turler.Select(TurkceMetin.Kucult)).Except(turler).ToList())
+            if (HataliYazilmis(k => AramaSozlugu.YazimHatasiOlabilir(k, tur)))
+                turler.Add(tur);
+
         var sikayetler = AramaSozlugu.KavramlariBul(kelimeler).ToList();
         foreach (var onerilen in oneri.Sikayetler.Where(s => !string.IsNullOrWhiteSpace(s)))
         {
             var parcalar = TurkceMetin.Kucult(onerilen).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (AramaSozlugu.KavramlariBul(parcalar).Count > 0)
-                continue; // Sözlükteki kavramlar cümleden zaten bulundu; cümlede yoksa uydurmadır.
+            if (AramaSozlugu.KavramlariBul(parcalar) is { Count: > 0 } kavramlar)
+            {
+                // Sözlükteki kavramlar cümleden zaten bulundu; cümlede yoksa ya yazım hatasıdır ya da uydurma.
+                foreach (var eksik in kavramlar.Except(sikayetler).ToList())
+                    if (HataliYazilmis(k => AramaSozlugu.YazimHatasiOlabilir(k, eksik)))
+                        sikayetler.Add(eksik);
+                continue;
+            }
             foreach (var kelime in bilinmeyen.Where(b => parcalar.Any(p => AyniKok(p, b))).ToList())
             {
                 var kavram = parcalar.First(p => AyniKok(p, kelime));
@@ -63,7 +81,7 @@ internal static class AramaDogrulayici
 
         var suzgec = cumle.Kisiler with
         {
-            Turler = AramaSozlugu.TurleriBul(kelimeler),
+            Turler = turler,
             Sikayetler = sikayetler.Take(EnFazlaSikayet).ToList(),
             Tarih = TarihIfadesiKurali.Coz(tarihKodu, bugun),
             Odeme = odeme,

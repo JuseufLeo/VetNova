@@ -97,6 +97,13 @@ internal static class AramaSozlugu
     public static string[] KayitKokleri(string sikayet)
         => Kavramlar.Where(v => v.Ad == sikayet).Select(v => v.Kayit).FirstOrDefault() ?? [AramaMetni.Kok(sikayet)];
 
+    /// <summary>Kelime bu türün adının hatalı yazılmışı olabilir mi? ("kdi" → Kedi)</summary>
+    public static bool YazimHatasiOlabilir(string kelime, HayvanTuru tur) => AramaMetni.YazimHatasiOlabilir(kelime, tur.GorunenAd());
+
+    /// <summary>Kelime bu şikayetin hatalı yazılmışı olabilir mi? ("isal" → ishal)</summary>
+    public static bool YazimHatasiOlabilir(string kelime, string kavram)
+        => KayitKokleri(kavram).Append(kavram).Any(kok => AramaMetni.YazimHatasiOlabilir(kelime, kok));
+
     /// <summary>Cümlede açıkça yazan ödeme ölçütü: "ödenmemiş", "borcu olan" / "ödenmiş", "borcu olmayan".</summary>
     public static OdemeOlcutu? OdemeBul(IReadOnlyList<string> kelimeler)
     {

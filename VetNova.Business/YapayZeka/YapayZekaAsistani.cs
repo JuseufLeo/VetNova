@@ -262,6 +262,7 @@ public class YapayZekaAsistani
         {
             Durum = aranacakVar ? AramaDurumu.KelimeAramasi : AramaDurumu.Anlasilmadi,
             Suzgec = cumle.Kisiler,
+            Kelimeler = kelimeler,
             Satirlar = aranacakVar ? _arama.KelimeAra(kelimeler, cumle.Kisiler) : [],
             Anlasilmayanlar = atlanan,
             Aciklama = $"Yapay zeka cevap vermedi, normal kelime araması yapıldı. {neden}",

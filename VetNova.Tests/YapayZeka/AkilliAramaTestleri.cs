@@ -85,6 +85,25 @@ public class AkilliAramaTestleri(SunumVeritabani sunum, AramaVeritabani19 bugunk
     public async Task Odeme_farkli_sozlerle_anlasilir(string cumle, OdemeOlcutu odeme)
         => Assert.Equal(odeme, (await Ara(cumle)).Suzgec.Odeme);
 
+    [Theory]
+    [InlineData("kdi kusma", "Kedi", "", "Tür: Kedi | Şikayet: kusma")]
+    [InlineData("topallayan kopke", "Köpek", "", "Tür: Köpek | Şikayet: topallama")]
+    [InlineData("tavşnlar", "Tavşan", "", "Tür: Tavşan")]
+    [InlineData("isal olan kediler", "Kedi", "ishal", "Tür: Kedi | Şikayet: ishal")]
+    [InlineData("öksrüen köpek", "Köpek", "öksürük", "Tür: Köpek | Şikayet: öksürük")]
+    public async Task Yazim_hatasi_yapay_zeka_onerisiyle_birlikte_anlasilir(string cumle, string tur, string sikayet, string etiketler)
+    {
+        var sonuc = await Ara(cumle, JsonSerializer.Serialize(new { turler = new[] { tur }, sikayetler = new[] { sikayet } }));
+        Assert.Equal(etiketler, Etiketler(sonuc));
+        Assert.Empty(sonuc.Anlasilmayanlar);
+    }
+
+    [Theory]
+    [InlineData("kdi kusma", """{"turler": []}""")]                        // Yapay zeka önermedi: benzerlik tek başına yetmez
+    [InlineData("zıplayan kusma", """{"turler": ["Kedi", "Kuş"]}""")]      // Öneri var ama cümlede benzeri yok
+    public async Task Yazim_hatasi_tek_kanitla_kabul_edilmez(string cumle, string cevap)
+        => Assert.Equal("Şikayet: kusma", Etiketler(await Ara(cumle, cevap)));
+
     [Fact]
     public async Task Kismen_anlasilan_cumlede_arama_yapilir_ve_anlasilmayan_soylenir()
     {

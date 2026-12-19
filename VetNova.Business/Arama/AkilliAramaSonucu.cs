@@ -20,6 +20,9 @@ public sealed record AkilliAramaSonucu
     public AramaSuzgeci Suzgec { get; init; } = new();
     public IReadOnlyList<HastaListesiSatiri> Satirlar { get; init; } = [];
 
+    /// <summary>Kelime aramasında aranan kelimeler (Suzgec o zaman yalnızca kişi ölçütlerini taşır).</summary>
+    public IReadOnlyList<string> Kelimeler { get; init; } = [];
+
     /// <summary>"Anlaşılmadı: iki kez" yazısı için; arama yine de anlaşılan ölçütlerle yapılmıştır.</summary>
     public IReadOnlyList<string> Anlasilmayanlar { get; init; } = [];
 
