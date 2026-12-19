@@ -54,9 +54,9 @@ public partial class HastaListesiGorunumu : XtraUserControl
             _aramaZamanlayici.Start();
         };
         _aramaZamanlayici.Tick += async (_, _) => { _aramaZamanlayici.Stop(); await GuvenliAsync(YenileAsync); };
-        AkilliAramayiKur();
 
         Resize += (_, _) => Olcekle();
+        AkilliAramayiKur();
         Olcekle();
     }
 

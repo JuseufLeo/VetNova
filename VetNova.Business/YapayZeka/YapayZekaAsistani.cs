@@ -265,7 +265,9 @@ public class YapayZekaAsistani
             Kelimeler = kelimeler,
             Satirlar = aranacakVar ? _arama.KelimeAra(kelimeler, cumle.Kisiler) : [],
             Anlasilmayanlar = atlanan,
-            Aciklama = $"Yapay zeka cevap vermedi, normal kelime araması yapıldı. {neden}",
+            Aciklama = aranacakVar
+                ? $"Yapay zeka cevap vermedi, normal kelime araması yapıldı. {neden}"
+                : $"Yapay zeka cevap vermedi; cümlede normal aramayla bulunabilecek bir kelime yok. {neden}",
         };
     }
 

@@ -29,7 +29,7 @@ public partial class HastaListesiGorunumu
     {
         _akilliAra.ToolTip = "Akıllı arama (Enter): cümleyle arayın.\nÖrnek: \"geçen ay kusan kediler\", \"borcu olan köpekler\"";
         _akilliAra.Click += async (_, _) => await AkilliAraAsync();
-        _serit.SizeChanged += (_, _) => SeritYuksekliginiAyarla();
+        Resize += (_, _) => SeritYuksekliginiAyarla();
         Disposed += (_, _) => _yzIptal?.Cancel();
     }
 
@@ -165,7 +165,8 @@ public partial class HastaListesiGorunumu
         bool anlasilmadi = sonuc.Durum == AramaDurumu.Anlasilmadi;
         ListeyiYaz(sonuc.Satirlar.ToList(),
             anlasilmadi ? "Akıllı arama" : sonuc.Satirlar.Count == 0 ? "Sonuç yok" : $"{sonuc.Satirlar.Count} hasta bulundu",
-            anlasilmadi ? "Yukarıdaki örneklerden birine tıklayabilir ya da cümleyi başka sözlerle yazabilirsiniz." : AkilliAramaSonucu.SonucYok);
+            sonuc is { Aciklama: not null, Durum: AramaDurumu.Anlasilmadi } ? "Biraz sonra yeniden deneyebilir ya da hasta veya sahip adıyla arayabilirsiniz."
+            : anlasilmadi ? "Yukarıdaki örneklerden birine tıklayabilir ya da cümleyi başka sözlerle yazabilirsiniz." : AkilliAramaSonucu.SonucYok);
         SeridiGoster();
     }
 
@@ -184,6 +185,12 @@ public partial class HastaListesiGorunumu
             _altBaslik.Text = "Aranıyor…";
             SeriteEkle(SeritYazisi("✦ Aranıyor…", Tema.Mor));
             SeriteEkle(TemizleDugmesi("Vazgeç"));
+        }
+        else if (_akilli is { Durum: AramaDurumu.Anlasilmadi, Aciklama: not null } cevapsiz)
+        {
+            // Cümle yanlış değil, yapay zekaya ulaşılamadı: örnek cümleler de aynı şekilde sonuçsuz kalırdı.
+            KaynakVeAciklamaEkle(cevapsiz);
+            SeriteEkle(TemizleDugmesi("Temizle"));
         }
         else if (_akilli is { Durum: AramaDurumu.Anlasilmadi } bos)
         {
@@ -226,15 +233,17 @@ public partial class HastaListesiGorunumu
             (eslesme ? _eslesenSutun : _ziyaretSutunu).VisibleIndex = 6;
         }
         _serit.ResumeLayout(true);
+        SeritYuksekliginiAyarla(); // Görünmeden önce: yerleşim sürerken değişen satır yüksekliği dikkate alınmıyor
         _serit.Visible = acik;
-        SeritYuksekliginiAyarla();
     }
 
     private void KaynakVeAciklamaEkle(AkilliAramaSonucu sonuc)
     {
         if (sonuc.Aciklama is { } aciklama)
         {
-            var yazi = SeritYazisi("Yapay zeka cevap vermedi, normal kelime araması yapıldı.", Tema.Mercan);
+            var yazi = SeritYazisi(sonuc.Durum == AramaDurumu.KelimeAramasi
+                ? "Yapay zeka cevap vermedi, normal kelime araması yapıldı."
+                : "Yapay zeka cevap vermedi; cümlede normal aramayla bulunabilecek bir kelime yok.", Tema.Mercan);
             yazi.ToolTip = aciklama; // Ayrıntılı neden, üzerine gelince
             SeriteEkle(yazi);
         }
@@ -259,7 +268,7 @@ public partial class HastaListesiGorunumu
         var dugme = CerceveliDugme(metin);
         dugme.Appearance.Font = new Font("Segoe UI Semibold", 9f);
         var yazi = TextRenderer.MeasureText(metin, dugme.Appearance.Font);
-        dugme.Size = new Size(yazi.Width + Px(22), yazi.Height + Px(10));
+        dugme.Size = new Size(yazi.Width + Px(22), AramaEtiketiKutusu.Yukseklik(DeviceDpi));
         dugme.Margin = new Padding(0, 0, Px(8), Px(6));
         return dugme;
     }
@@ -273,13 +282,28 @@ public partial class HastaListesiGorunumu
 
     private int Px(int deger) => deger * DeviceDpi / 96;
 
-    /// <summary>Etiketler kaç satıra sığıyorsa şerit o kadar yükselir; tablo altında kalır, üstüne binmez.</summary>
+    /// <summary>
+    /// Etiketler kaç satıra sığıyorsa şerit o kadar yükselir; tablo altında kalır, üstüne binmez.
+    /// Yükseklik kontrollerin kendi boyutlarından hesaplanır: şerit gizliyken kontroller henüz yerleşmediği için konumlarına bakılmaz.
+    /// </summary>
     private void SeritYuksekliginiAyarla()
     {
         int genislik = _kok.ClientSize.Width - _kok.Padding.Horizontal;
-        float yukseklik = _serit.Controls.Count > 0 && genislik > 0 ? _serit.GetPreferredSize(new Size(genislik, 0)).Height : 0;
-        if (_kok.RowStyles[1].Height != yukseklik)
-            _kok.RowStyles[1].Height = yukseklik;
+        int x = 0, satir = 0, toplam = 0;
+        foreach (Control k in _serit.Controls)
+        {
+            int en = k.Width + k.Margin.Horizontal;
+            if (x > 0 && x + en > genislik)
+            {
+                toplam += satir;
+                x = satir = 0;
+            }
+            x += en;
+            satir = Math.Max(satir, k.Height + k.Margin.Vertical);
+        }
+        toplam += satir;
+        if (_kok.RowStyles[1].Height != toplam)
+            _kok.RowStyles[1].Height = toplam;
     }
 
     private static async Task GuvenliAsync(Func<Task> islem)
@@ -304,6 +328,7 @@ public partial class HastaListesiGorunumu
     internal SimpleButton AkilliAraDugmesi => _akilliAra;
     internal IReadOnlyList<Control> SeritKontrolleri => _serit.Controls.Cast<Control>().ToList();
     internal (int SeritAlti, int TabloUstu) Yerlesim => (_serit.Controls.Cast<Control>().Select(c => _serit.Top + c.Bottom).DefaultIfEmpty(0).Max(), _tablo.Parent!.Top);
+    internal string SeritOlculeri => $"gorunur={_serit.Visible} serit={_serit.Bounds} satir={_kok.RowStyles[1].Height} kontroller={string.Join(" ", _serit.Controls.Cast<Control>().Select(c => $"{c.Top}+{c.Height}"))}";
     internal Task EnterIleAraAsync() => EnterAsync();
     internal void HastayiAc() => SeciliHastayiAc();
 }

@@ -143,6 +143,15 @@ public class AkilliAramaTestleri(SunumVeritabani sunum, AramaVeritabani19 bugunk
         Assert.Contains(sonuc.Satirlar, s => s.Ad == "Mia");
     }
 
+    [Fact]
+    public async Task Yapay_zeka_kapaliyken_aranacak_kelime_yoksa_nedeni_soylenir()
+    {
+        var sonuc = await Asistan(new SahteSaglayici(SahteDavranis.Kapali), sunum.Fabrika)
+            .AkilliAraAsync("ödenmemiş faturası olan hastalar", bugun: Bugun);
+        Assert.Equal(AramaDurumu.Anlasilmadi, sonuc.Durum);
+        Assert.Contains("bulunabilecek bir kelime yok", sonuc.Aciklama);
+    }
+
     [Theory]
     [InlineData("kusan kediler", 1)]
     [InlineData("hasanın kusan kedisi", 0)] // "hasanın" kayıtlı olmayan bir isim olabilir

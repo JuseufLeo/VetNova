@@ -19,9 +19,12 @@ internal sealed class AramaEtiketiKutusu : Control
         AccessibleRole = AccessibleRole.PushButton;
         Olcek = dpi / 96f;
         var yazi = TextRenderer.MeasureText(metin, Font, Size.Empty, Bicim);
-        Size = new Size(Math.Min(Px(420), yazi.Width + Px(12) + CarpiGenisligi), yazi.Height + Px(10));
+        Size = new Size(Math.Min(Px(420), yazi.Width + Px(12) + CarpiGenisligi), Yukseklik(dpi));
         Margin = new Padding(0, 0, Px(8), Px(6));
     }
+
+    /// <summary>Şeritteki bütün kutu ve düğmelerin ortak yüksekliği.</summary>
+    public static int Yukseklik(int dpi) => 28 * dpi / 96;
 
     /// <summary>× işaretine basıldı.</summary>
     public event EventHandler? Kaldirildi;

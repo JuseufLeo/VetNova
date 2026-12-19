@@ -220,7 +220,10 @@ internal static class OlcumSenaryosu
             var sure = saat.Elapsed.TotalSeconds;
             var sonuc = liste.GosterilenArama;
             satirlar.Add($"CUMLE\t{cumle}\t{sonuc?.Durum}\t{Etiketler()}\t{liste.SatirSayisi}\t{sure:0.0} sn\t{sonuc?.Kaynak}\t{Serit()}\tkart={ekran.KartAcik}");
-            if (no == 0 || cumle.StartsWith("bugün hava"))
+            pencere.Refresh();
+            if (liste.Yerlesim is var y && (y.SeritAlti == 0 || y.SeritAlti > y.TabloUstu))
+                Kontrol("etiket şeridi görünür ve tabloya binmez", false, liste.SeritOlculeri);
+            if (no == 0 || cumle.StartsWith("bugün hava") || (kisa && no == 1))
                 Resim((kisa ? "kisa-" : "") + (no == 0 ? "kusma" : "anlasilmadi"));
         }
         satirlar.Add($"DONMA\t{Olcum.EnUzunDonma:0} ms");
