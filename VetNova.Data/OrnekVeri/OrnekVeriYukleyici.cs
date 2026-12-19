@@ -247,9 +247,14 @@ public static partial class OrnekVeriYukleyici
         db.Hizmetler.AddRange(genelMuayene, kontrol, asiUygulama, rontgen, kanTahlili, gagaKesimi, pansuman, kisirlastirma, disTorpuleme,
                               karprofen, meloksikam, amoksisilin, probiyotik, aVitamini, icParazitTablet, kulakDamlasi, gozDamlasi, disParazitDamlasi);
         db.Asilar.AddRange(kuduz, karmaKopek, karmaKedi, losemi, bronsin, icParazit, rhd);
-        db.Muayeneler.AddRange(dumanEskiMuayene, miaMuayene, miaKusmaMuayene, miaKontrolMuayene, pamukMuayene, limonMuayene, tosbiMuayene, boncukMuayene);
-        db.Muayeneler.AddRange(sonIkiHafta.Muayeneler);
-        db.Muayeneler.AddRange(gecmisAylar.Muayeneler);
+        Muayene[] elleYazilanlar = [dumanEskiMuayene, miaMuayene, miaKusmaMuayene, miaKontrolMuayene, pamukMuayene, limonMuayene, tosbiMuayene, boncukMuayene];
+        List<Muayene> muayeneler = [.. elleYazilanlar, .. sonIkiHafta.Muayeneler, .. gecmisAylar.Muayeneler];
+        // Fatura numarası veritabanına ekleniş sırasıyla verilir. Faturalar bu yüzden muayenelerden ayrılır ve en sonda,
+        // kesim tarihine göre eskiden yeniye eklenir; yoksa bugünkü fatura aylar öncekinden küçük numara alabilir.
+        // (Birlikte eklenince EF Core randevusuz muayeneleri ve onların faturalarını öne alıyor, sıra bozuluyor.)
+        var faturalar = muayeneler.Select(m => m.Fatura!).OrderBy(f => f.Tarih).ToList();
+        muayeneler.ForEach(m => m.Fatura = null);
+        db.Muayeneler.AddRange(muayeneler);
         db.Randevular.AddRange(randevular);
         db.AsiKayitlari.AddRange(asiKayitlari);
         db.AsiKayitlari.AddRange(sonIkiHafta.AsiKayitlari);
@@ -266,7 +271,12 @@ public static partial class OrnekVeriYukleyici
             AsiKayitlari = { asiKayitlari.First(a => a.Hayvan == boncuk && a.Asi == kuduz) },
         });
 
+        // İki kayıt tek işlemde (transaction): yarıda kalırsa hiçbiri kalmaz, sonraki açılışta baştan denenir.
+        using var islem = db.Database.BeginTransaction();
         db.SaveChanges();
+        db.Faturalar.AddRange(faturalar);
+        db.SaveChanges();
+        islem.Commit();
         return true;
     }
 
