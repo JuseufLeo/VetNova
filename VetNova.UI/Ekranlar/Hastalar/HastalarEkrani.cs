@@ -69,7 +69,11 @@ public class HastalarEkrani : EkranTemeli
         });
     }
 
-    private async Task ListeyiGosterAsync()
+    // Deneme senaryosu için (bkz. OlcumSenaryosu test-arama)
+    internal HastaListesiGorunumu Liste => _liste;
+    internal bool KartAcik => _kart.Visible;
+
+    internal async Task ListeyiGosterAsync()
     {
         _hastalarDugmesi.Checked = true;
         _gecis.Visible = true;

@@ -11,9 +11,9 @@ namespace VetNova.UI;
 
 /// <summary>
 /// Hastalar ekranının liste bölümü: arama kutusu, "Yeni hasta" / "Yeni sahip" butonları ve hasta tablosu.
-/// Satıra çift tıklayınca (veya Enter) hasta kartı açılır. Veriyi HayvanServisi'nden alır, veritabanını tanımaz.
+/// Satıra çift tıklayınca (veya Enter) hasta kartı açılır. Cümleyle arama diğer dosyadadır (AkilliArama). Veriyi HayvanServisi'nden alır, veritabanını tanımaz.
 /// </summary>
-public class HastaListesiGorunumu : XtraUserControl
+public partial class HastaListesiGorunumu : XtraUserControl
 {
     private static readonly CultureInfo Turkce = new("tr-TR");
 
@@ -23,9 +23,11 @@ public class HastaListesiGorunumu : XtraUserControl
     private readonly SimpleButton _yeniSahip = IkincilDugme("+  Yeni sahip", 130);
     private readonly GridControl _tablo = new();
     private readonly GridView _gorunum;
+    private readonly GridColumn _ziyaretSutunu = Sutun(nameof(HastaListesiSatiri.ZiyaretSayisi), "Ziyaret", 60);
+    private readonly GridColumn _eslesenSutun = Sutun(nameof(HastaListesiSatiri.EslesenKayit), "Eşleşen kayıt", 300);
     private readonly LabelControl _bosMesaj = Etiket(string.Empty, 10.5f, FontStyle.Regular, Tema.GriMetin, tekSatir: true);
     private readonly System.Windows.Forms.Timer _aramaZamanlayici = new() { Interval = 250 };
-    private readonly TableLayoutPanel _kok = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Tema.Zemin };
+    private readonly TableLayoutPanel _kok = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Tema.Zemin };
 
     public HastaListesiGorunumu()
     {
@@ -35,14 +37,24 @@ public class HastaListesiGorunumu : XtraUserControl
 
         _kok.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         _kok.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
+        _kok.RowStyles.Add(new RowStyle(SizeType.Absolute, 0)); // Akıllı arama etiketleri; arama yokken yer kaplamaz
         _kok.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _kok.Controls.Add(UstSatirOlustur(), 0, 0);
-        _kok.Controls.Add(TabloPaneliOlustur(), 0, 1);
+        _kok.Controls.Add(_serit, 0, 1);
+        _kok.Controls.Add(TabloPaneliOlustur(), 0, 2);
         Controls.Add(_kok);
 
         // Her tuşta veritabanına gitmemek için yazma bittikten 250 ms sonra aranır.
-        _arama.EditValueChanged += (_, _) => { _aramaZamanlayici.Stop(); _aramaZamanlayici.Start(); };
-        _aramaZamanlayici.Tick += async (_, _) => { _aramaZamanlayici.Stop(); await YenileAsync(); };
+        _arama.EditValueChanged += (_, _) =>
+        {
+            if (_metinKodlaDegisiyor)
+                return;
+            AkilliAramayiBirak();
+            _aramaZamanlayici.Stop();
+            _aramaZamanlayici.Start();
+        };
+        _aramaZamanlayici.Tick += async (_, _) => { _aramaZamanlayici.Stop(); await GuvenliAsync(YenileAsync); };
+        AkilliAramayiKur();
 
         Resize += (_, _) => Olcekle();
         Olcekle();
@@ -54,23 +66,43 @@ public class HastaListesiGorunumu : XtraUserControl
     public event EventHandler? YeniHastaIstendi;
     public event EventHandler? YeniSahipIstendi;
 
-    /// <summary>Listeyi arama kutusundaki metne göre veritabanından yeniden okur.</summary>
+    /// <summary>
+    /// Listeyi veritabanından yeniden okur: akıllı arama açıksa etiketlere, değilse arama kutusundaki metne göre.
+    /// Hasta kartından dönünce de bu çağrılır; etiketler bu yüzden yerinde durur.
+    /// </summary>
     public async Task YenileAsync()
     {
-        var aranan = _arama.Text;
-        var liste = await Task.Run(() => new HayvanServisi().HastaListesi(aranan));
-        if (aranan != _arama.Text)
-            return; // Bu sırada kullanıcı yazmaya devam etti; yeni arama zaten gelecek.
+        if (_yzIptal is not null)
+            return; // Akıllı arama sürüyor; sonucu gelince liste zaten yazılacak.
+        if (_akilli is { } akilli)
+        {
+            await EtiketlerleAraAsync(akilli);
+            return;
+        }
 
+        var aranan = _arama.Text;
+        int surum = ++_surum;
+        var liste = await Task.Run(() => new HayvanServisi().HastaListesi(aranan));
+        if (surum != _surum || IsDisposed)
+            return; // Bu sırada yazmaya devam edildi ya da yeni bir arama başladı.
+
+        bool aramaVar = !string.IsNullOrWhiteSpace(aranan);
+        ListeyiYaz(liste, aramaVar ? $"\"{aranan.Trim()}\" için {liste.Count} sonuç" : $"{liste.Count} kayıtlı hasta",
+            aramaVar ? "Hızlı aramada bulunamadı. Enter'a ya da ✦ düğmesine basarsanız yazdığınız cümle olarak aranır."
+                     : "Henüz kayıtlı hasta yok. \"Yeni hasta\" ile ekleyebilirsiniz.");
+    }
+
+    /// <summary>Tabloyu, başlığın altındaki sayıyı ve boş tablo yazısını birlikte yazar; seçili hasta yerinde kalır.</summary>
+    private void ListeyiYaz(List<HastaListesiSatiri> liste, string altBaslik, string bosMesaj)
+    {
         int seciliId = (_gorunum.GetFocusedRow() as HastaListesiSatiri)?.Id ?? 0;
         _tablo.DataSource = liste;
         int satir = liste.FindIndex(s => s.Id == seciliId);
         if (satir >= 0)
             _gorunum.FocusedRowHandle = _gorunum.GetRowHandle(satir);
 
-        bool aramaVar = !string.IsNullOrWhiteSpace(aranan);
-        _altBaslik.Text = aramaVar ? $"\"{aranan.Trim()}\" için {liste.Count} sonuç" : $"{liste.Count} kayıtlı hasta";
-        _bosMesaj.Text = aramaVar ? "Aramaya uyan hasta bulunamadı." : "Henüz kayıtlı hasta yok. \"Yeni hasta\" ile ekleyebilirsiniz.";
+        _altBaslik.Text = altBaslik;
+        _bosMesaj.Text = bosMesaj;
         _bosMesaj.Visible = liste.Count == 0;
     }
 
@@ -80,9 +112,10 @@ public class HastaListesiGorunumu : XtraUserControl
 
     private Control UstSatirOlustur()
     {
-        var satir = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1, BackColor = Tema.Zemin, Margin = new Padding(0) };
+        var satir = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1, BackColor = Tema.Zemin, Margin = new Padding(0) };
         satir.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        satir.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 330));
+        satir.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 380));
+        satir.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         satir.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         satir.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
@@ -93,15 +126,18 @@ public class HastaListesiGorunumu : XtraUserControl
         yazilar.Controls.Add(_altBaslik);
         yazilar.Controls.Add(baslik);
 
-        _arama.Properties.NullValuePrompt = "Hasta, sahip, telefon veya mikroçip ara";
+        _arama.Properties.NullValuePrompt = "Ad, telefon ya da cümle: geçen ay kusan kediler";
         _arama.Properties.Appearance.Font = new Font("Segoe UI", 10f);
         _arama.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
-        _arama.Margin = new Padding(12, 6, 12, 0);
-        _arama.KeyDown += (_, e) =>
+        _arama.Margin = new Padding(12, 6, 6, 0);
+        _arama.KeyDown += async (_, e) =>
         {
             if (e.KeyCode == Keys.Down) { _tablo.Focus(); e.Handled = true; }      // Aramadan tabloya geç
-            else if (e.KeyCode == Keys.Enter) { SeciliHastayiAc(); e.Handled = true; }
+            else if (e.KeyCode == Keys.Enter) { e.Handled = e.SuppressKeyPress = true; await EnterAsync(); }
         };
+
+        _akilliAra.Anchor = AnchorStyles.Left | AnchorStyles.Top;
+        _akilliAra.Margin = new Padding(0, 4, 12, 0);
 
         _yeniSahip.Anchor = AnchorStyles.Right | AnchorStyles.Top;
         _yeniSahip.Margin = new Padding(0, 4, 8, 0);
@@ -112,8 +148,9 @@ public class HastaListesiGorunumu : XtraUserControl
 
         satir.Controls.Add(yazilar, 0, 0);
         satir.Controls.Add(_arama, 1, 0);
-        satir.Controls.Add(_yeniSahip, 2, 0);
-        satir.Controls.Add(_yeniHasta, 3, 0);
+        satir.Controls.Add(_akilliAra, 2, 0);
+        satir.Controls.Add(_yeniSahip, 3, 0);
+        satir.Controls.Add(_yeniHasta, 4, 0);
         return satir;
     }
 
@@ -136,8 +173,10 @@ public class HastaListesiGorunumu : XtraUserControl
             Sutun(nameof(HastaListesiSatiri.SahipAdi), "Sahip", 180),
             Sutun(nameof(HastaListesiSatiri.Alerjiler), "Alerji", 120),
             Sutun(nameof(HastaListesiSatiri.SonZiyaret), "Son ziyaret", 100),
-            Sutun(nameof(HastaListesiSatiri.ZiyaretSayisi), "Ziyaret", 60),
+            _ziyaretSutunu,
+            _eslesenSutun,
         });
+        _eslesenSutun.Visible = false;
         _gorunum.CustomDrawCell += HucreCiz;
         _gorunum.DoubleClick += (_, _) =>
         {

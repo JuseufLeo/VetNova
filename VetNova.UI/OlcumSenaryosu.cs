@@ -72,6 +72,8 @@ internal static class OlcumSenaryosu
     /// test-gecis: menüde art arda hızlı tıklama; sonunda görünen ekran, menü seçimi ve tek görünür ekran kontrol edilir.
     /// test-istatistik: dönem düğmelerine art arda basılır; ekrandaki verinin son basılan dönem olduğu, Faturalar toplamıyla
     /// tuttuğu ve boş dönemde grafik yerine yazı çıktığı kontrol edilir. Ekran resimleri programın klasörüne kaydedilir.
+    /// test-arama: akıllı arama cümleleri kutuya yazılıp Enter'a basılır; etiket kaldırma, kart dönüşü, art arda arama ve
+    /// "Temizle" kontrol edilir. Sonuçlar olcum-arama.txt dosyasına yazılır. Yalnızca okur.
     /// test-randevu: bugüne randevu eklenir, ana ekrana dönülünce sayının arttığı kontrol edilir; randevu silinir.
     /// </summary>
     private static async Task DenemeAsync(AnaPencere pencere, string etiket)
@@ -104,6 +106,10 @@ internal static class OlcumSenaryosu
             else if (etiket.StartsWith("test-istatistik"))
             {
                 await IstatistikDenemesiAsync(pencere, ek);
+            }
+            else if (etiket.StartsWith("test-arama"))
+            {
+                await AramaDenemesiAsync(pencere, kisa: etiket.Contains("kisa"));
             }
             else if (etiket.StartsWith("test-yedek"))
             {
@@ -172,6 +178,112 @@ internal static class OlcumSenaryosu
         pencere.Close();
     }
 
+    private static readonly string[] AramaCumleleri =
+    [
+        "geçen ay kusma şikayetiyle gelen kediler", "ödenmemiş faturası olan hastalar", "aşısı geciken köpekler", "bu hafta gelen kuşlar",
+        "borcu olan kedi sahipleri", "topallayan köpekler", "Zeynep Arslan'ın hayvanları", "son 10 günde öksürükle gelenler",
+        "kasımda ishal olan köpek ve kediler", "bugün hava nasıl",
+        "kusan kedileri göster", "parasını ödemeyenler", "tavşanlardan aşısı yaklaşanlar", "geçen hafta gelen köpekler", "kdi kusma",
+    ];
+
+    /// <param name="kisa">Yalnızca üç cümle aranır (Ollama kapalıyken denemek için).</param>
+    private static async Task AramaDenemesiAsync(AnaPencere pencere, bool kisa)
+    {
+        var satirlar = new List<string>();
+        await pencere.GosterAsync(EkranTuru.Hastalar);
+        var ekran = (HastalarEkrani)pencere.Ekran(EkranTuru.Hastalar)!;
+        var liste = ekran.Liste;
+        int toplam = liste.SatirSayisi;
+
+        string Etiketler() => string.Join(" | ", liste.SeritKontrolleri.OfType<AramaEtiketiKutusu>().Select(k => k.Text));
+        string Serit() => string.Join(" ; ", liste.SeritKontrolleri.Select(k => k.Text));
+        void Kontrol(string ad, bool tamam, string ayrinti = "") => satirlar.Add($"{(tamam ? "TAMAM" : "HATA")}\t{ad}\t{ayrinti}");
+        async Task Bekle(Func<bool> kosul, int enFazlaMs = 45000)
+        {
+            for (int i = 0; i < enFazlaMs / 20 && !kosul(); i++)
+                await Task.Delay(20);
+        }
+        void Resim(string ad)
+        {
+            pencere.Refresh();
+            using var resim = new Bitmap(pencere.Width, pencere.Height);
+            pencere.DrawToBitmap(resim, new Rectangle(Point.Empty, resim.Size));
+            resim.Save(Path.Combine(AppContext.BaseDirectory, $"olcum-arama-{ad}.png"));
+        }
+
+        Olcum.DonmayiSifirla();
+        foreach (var (cumle, no) in (kisa ? AramaCumleleri.Where((_, i) => i is 0 or 1 or 14) : AramaCumleleri).Select((c, i) => (c, i)))
+        {
+            liste.KullaniciGibiYaz(cumle);
+            var saat = Stopwatch.StartNew();
+            await liste.EnterIleAraAsync();
+            var sure = saat.Elapsed.TotalSeconds;
+            var sonuc = liste.GosterilenArama;
+            satirlar.Add($"CUMLE\t{cumle}\t{sonuc?.Durum}\t{Etiketler()}\t{liste.SatirSayisi}\t{sure:0.0} sn\t{sonuc?.Kaynak}\t{Serit()}\tkart={ekran.KartAcik}");
+            if (no == 0 || cumle.StartsWith("bugün hava"))
+                Resim((kisa ? "kisa-" : "") + (no == 0 ? "kusma" : "anlasilmadi"));
+        }
+        satirlar.Add($"DONMA\t{Olcum.EnUzunDonma:0} ms");
+
+        if (!kisa)
+        {
+            // Yazarken yapay zeka çağrılmaz, hızlı arama çalışır.
+            liste.KullaniciGibiYaz("Mia");
+            bool sorulduMu = liste.Araniyor;
+            await Bekle(() => { sorulduMu |= liste.Araniyor; return false; }, 800);
+            Kontrol("yazarken yalnızca hızlı arama", !sorulduMu && liste.GosterilenArama is null && Serit().Length == 0 && liste.SatirSayisi is > 0 and < 10, $"{liste.SatirSayisi} satır");
+
+            // Anlaşılmayan cümleden örneğe tıklama.
+            liste.KullaniciGibiYaz("bugün hava nasıl");
+            await liste.EnterIleAraAsync();
+            Tikla(liste.SeritKontrolleri.First(k => k.Text.StartsWith("geçen ay")));
+            await Task.Delay(50);
+            await Bekle(() => !liste.Araniyor);
+            Kontrol("örneğe tıklayınca arama", Etiketler() == "Tür: Kedi | Şikayet: kusma | Kasım 2026", Etiketler());
+
+            // Kart aç, geri dön.
+            var (onceEtiket, onceSayi) = (Etiketler(), liste.SatirSayisi);
+            liste.HastayiAc();
+            await Bekle(() => ekran.KartAcik, 10000);
+            bool acildi = ekran.KartAcik;
+            await ekran.ListeyiGosterAsync();
+            Kontrol("karttan dönüş", acildi && Etiketler() == onceEtiket && liste.SatirSayisi == onceSayi && onceSayi > 0, $"{onceSayi} → {liste.SatirSayisi}");
+
+            // × ile etiket kaldırma.
+            var tarih = liste.SeritKontrolleri.OfType<AramaEtiketiKutusu>().Last();
+            TiklaNokta(tarih, new Point(tarih.CarpiAlani.X + tarih.CarpiAlani.Width / 2, tarih.Height / 2));
+            await Task.Delay(1500);
+            Kontrol("etiket kaldırma", Etiketler() == "Tür: Kedi | Şikayet: kusma" && liste.SatirSayisi > onceSayi, $"{onceSayi} → {liste.SatirSayisi}");
+
+            // Art arda iki arama: yalnızca sonuncu.
+            liste.KullaniciGibiYaz("topallayan köpekler");
+            Tikla(liste.AkilliAraDugmesi);
+            await Task.Delay(30);
+            liste.KullaniciGibiYaz("aşısı geciken köpekler");
+            Tikla(liste.AkilliAraDugmesi);
+            var gorulen = new HashSet<string>();
+            await Bekle(() => { if (Etiketler() is { Length: > 0 } e) gorulen.Add(e); return false; }, 6000);
+            Kontrol("art arda iki arama", gorulen.SetEquals(["Tür: Köpek | Aşı: Gecikti"]), string.Join(" / ", gorulen));
+
+            // Çok etiket, küçük pencere.
+            pencere.Size = new Size(1280, 720);
+            liste.KullaniciGibiYaz("geçen ay kusan, öksüren ve ishal olan kedi, köpek, kuş, tavşan, balık ve sürüngenlerden borcu olan ve aşısı geciken veya yaklaşanlar");
+            await liste.EnterIleAraAsync();
+            await Task.Delay(300);
+            var (seritAlti, tabloUstu) = liste.Yerlesim;
+            int satirSayisi = liste.SeritKontrolleri.Select(k => k.Top).Distinct().Count();
+            Kontrol("çok etiket alt satıra geçer, tabloya binmez", satirSayisi > 1 && seritAlti <= tabloUstu, $"{Etiketler()} şerit {seritAlti} tablo {tabloUstu}");
+            Resim("cok-etiket");
+
+            // Temizle.
+            Tikla(liste.SeritKontrolleri.First(k => k.Text == "Temizle"));
+            await Task.Delay(1500);
+            Kontrol("Temizle", Serit().Length == 0 && liste.YazilanMetin().Length == 0 && liste.SatirSayisi == toplam && liste.Yerlesim.TabloUstu < tabloUstu, $"{liste.SatirSayisi}/{toplam}");
+            Resim("temiz");
+        }
+        File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, $"olcum-arama{(kisa ? "-kisa" : "")}.txt"), satirlar);
+    }
+
     private static async Task IstatistikDenemesiAsync(AnaPencere pencere, List<string> ek)
     {
         await pencere.GosterAsync(EkranTuru.Istatistikler);
@@ -235,10 +347,12 @@ internal static class OlcumSenaryosu
     }
 
     /// <summary>Kontrolün ortasına gerçek fare basma/bırakma iletisi gönderir; kullanıcının tıklamasıyla aynı koddan geçer.</summary>
-    private static void Tikla(Control kontrol)
+    private static void Tikla(Control kontrol) => TiklaNokta(kontrol, new Point(kontrol.Width / 2, kontrol.Height / 2));
+
+    private static void TiklaNokta(Control kontrol, Point nokta)
     {
         const int SolBas = 0x0201, SolBirak = 0x0202;
-        nint konum = (kontrol.Height / 2 << 16) | (kontrol.Width / 2);
+        nint konum = (nokta.Y << 16) | nokta.X;
         SendMessage(kontrol.Handle, SolBas, 1, konum);
         SendMessage(kontrol.Handle, SolBirak, 0, konum);
     }
