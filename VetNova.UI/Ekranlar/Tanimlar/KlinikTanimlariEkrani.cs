@@ -9,7 +9,7 @@ namespace VetNova.UI;
 /// </summary>
 public class KlinikTanimlariEkrani : EkranTemeli
 {
-    private readonly ITanimGorunumu[] _bolumler = [new HizmetListesiGorunumu()];
+    private readonly ITanimGorunumu[] _bolumler = [new HizmetListesiGorunumu(), new VeterinerListesiGorunumu()];
     private ITanimGorunumu _acik;
 
     public KlinikTanimlariEkrani()
