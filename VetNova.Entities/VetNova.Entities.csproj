@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- Örnek veri yükleyici, testte "bugün"ü sabitleyebilsin diye (bkz. Dogrula.BugunuSabitle). -->
+    <InternalsVisibleTo Include="VetNova.Data" />
+  </ItemGroup>
+
 </Project>

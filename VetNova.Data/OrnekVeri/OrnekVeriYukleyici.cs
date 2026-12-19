@@ -11,14 +11,16 @@ namespace VetNova.Data.OrnekVeri;
 public static partial class OrnekVeriYukleyici
 {
     /// <summary>Veri eklendiyse true, veritabanı zaten doluysa false döner.</summary>
-    public static bool Yukle(VetNovaDbContext db)
+    /// <param name="bugunTarihi">Testler "bugün"ü sabitleyebilsin diye (ör. sunum günü); verilmezse gerçek bugün.</param>
+    public static bool Yukle(VetNovaDbContext db, DateTime? bugunTarihi = null)
     {
         if (db.Sahipler.Any())
             return false;
 
-        var bugun = DateTime.Today;
+        var bugun = (bugunTarihi ?? DateTime.Today).Date;
+        using var sabitGun = bugunTarihi is { } gun ? Dogrula.BugunuSabitle(gun) : null;
 
-        // Kayıt tarihleri geçmiş aylara dağıtılır: hastaların çoğu eski, bu ay yalnızca 2 yeni hasta (Tosbi ve Fındık) var.
+        // Kayıt tarihleri geçmiş aylara dağıtılır: demo hastalarının çoğu eski, en yenileri Tosbi ve Fındık.
         // Yeni kayıtlar ayın ilk günlerinde de bu ayın içinde kalsın diye gün sayısı ayın gününe göre sınırlanır.
         DateTime AyOnce(int ay) => bugun.AddMonths(-ay);
         DateTime BuAy(int gunOnce) => bugun.AddDays(-Math.Min(gunOnce, bugun.Day - 1));
@@ -31,7 +33,7 @@ public static partial class OrnekVeriYukleyici
         var can = new Sahip { AdSoyad = "Can Yıldız", Telefon = "0555 000 20 01", Eposta = "can.yildiz@example.com", Adres = "Lale Sok. No: 5", OlusturmaTarihi = AyOnce(20) };
         var zeynep = new Sahip { AdSoyad = "Zeynep Arslan", Telefon = "0555 000 20 02", Eposta = "zeynep.arslan@example.com", Adres = "Menekşe Cad. No: 12/3", OlusturmaTarihi = AyOnce(14) };
         var mehmet = new Sahip { AdSoyad = "Mehmet Öztürk", Telefon = "0555 000 20 03", Adres = "Papatya Sok. No: 8", OlusturmaTarihi = AyOnce(6) };
-        var ayse = new Sahip { AdSoyad = "Ayşe Kılıç", Telefon = "0555 000 20 04", Eposta = "ayse.kilic@example.com", OlusturmaTarihi = BuAy(10) };
+        var ayse = new Sahip { AdSoyad = "Ayşe Kılıç", Telefon = "0555 000 20 04", Eposta = "ayse.kilic@example.com", OlusturmaTarihi = bugun.AddDays(-10) };
         var burak = new Sahip { AdSoyad = "Burak Şahin", Telefon = "0555 000 20 05", Eposta = "burak.sahin@example.com", Adres = "Gül Sok. No: 21", OlusturmaTarihi = AyOnce(9) };
 
         // ---------- Hayvanlar (farklı türler) ----------
@@ -40,7 +42,7 @@ public static partial class OrnekVeriYukleyici
         var limon = new Hayvan { Sahip = zeynep, Ad = "Limon", Tur = HayvanTuru.Kus, Irk = "Muhabbet kuşu", Cinsiyet = Cinsiyet.Bilinmiyor, DogumTarihi = new DateTime(2024, 4, 10), Kilo = 0.035m, OlusturmaTarihi = AyOnce(8) };
         var pamuk = new Hayvan { Sahip = mehmet, Ad = "Pamuk", Tur = HayvanTuru.Tavsan, Irk = "Hollanda Lop", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2025, 1, 20), Kilo = 1.8m, OlusturmaTarihi = AyOnce(6) };
         var findik = new Hayvan { Sahip = mehmet, Ad = "Fındık", Tur = HayvanTuru.Kemirgen, Irk = "Suriye hamsteri", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2025, 6, 1), Kilo = 0.12m, OlusturmaTarihi = BuAy(3) };
-        var tosbi = new Hayvan { Sahip = ayse, Ad = "Tosbi", Tur = HayvanTuru.Surungen, Irk = "Kırmızı yanaklı su kaplumbağası", Cinsiyet = Cinsiyet.Bilinmiyor, Kilo = 0.65m, OlusturmaTarihi = BuAy(10) };
+        var tosbi = new Hayvan { Sahip = ayse, Ad = "Tosbi", Tur = HayvanTuru.Surungen, Irk = "Kırmızı yanaklı su kaplumbağası", Cinsiyet = Cinsiyet.Bilinmiyor, Kilo = 0.65m, OlusturmaTarihi = bugun.AddDays(-10) };
         var karamel = new Hayvan { Sahip = burak, Ad = "Karamel", Tur = HayvanTuru.Kedi, Irk = "Tekir", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2023, 5, 5), Kilo = 5.1m, OlusturmaTarihi = AyOnce(9) };
         var boncuk = new Hayvan { Sahip = burak, Ad = "Boncuk", Tur = HayvanTuru.Kopek, Irk = "Pomeranian", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2022, 9, 9), Kilo = 3.0m, MikrocipNo = "900123456789008", Kisir = true, OlusturmaTarihi = AyOnce(9) };
 
@@ -177,6 +179,10 @@ public static partial class OrnekVeriYukleyici
                                   meloksikam, probiyotik, kulakDamlasi, gozDamlasi, disParazitDamlasi, kuduz, karmaKopek, karmaKedi, rhd);
         var sonIkiHafta = SonIkiHaftayiOlustur(katalog, bugun, out var ekHayvanlar);
 
+        // ---------- Ondan önceki 24 hafta: istatistikler için geçmiş muayene ve faturalar (ayrı dosyada) ----------
+        var gecmisAylar = GecmisAylariOlustur(katalog, bugun,
+            [dumanEskiMuayene, miaMuayene, miaKusmaMuayene, miaKontrolMuayene, pamukMuayene, limonMuayene]);
+
         // ---------- Bugünün akışı (8 randevu: 2 tamamlandı, 1 muayenede, 1 geldi, 3 bekliyor, 1 iptal) ----------
         // 09:30 Gölge'nin tamamlanan aşı ziyareti SonIkiHaftayiOlustur içinde eklenir.
         var boncukRandevu = new Randevu { Hayvan = boncuk, Veteriner = drAhmet, Tarih = bugun.AddHours(9), Tur = RandevuTuru.Muayene, Neden = "Kulak kaşıntısı kontrolü", Durum = RandevuDurumu.Tamamlandi };
@@ -234,16 +240,20 @@ public static partial class OrnekVeriYukleyici
         db.Veterinerler.AddRange(drAhmet, drElif);
         db.Sahipler.AddRange(can, zeynep, mehmet, ayse, burak);
         db.Sahipler.AddRange(sonIkiHafta.Sahipler);
+        db.Sahipler.AddRange(gecmisAylar.Sahipler);
         db.Hayvanlar.AddRange(duman, mia, limon, pamuk, findik, tosbi, karamel, boncuk);
         db.Hayvanlar.AddRange(sonIkiHafta.Hayvanlar);
+        db.Hayvanlar.AddRange(gecmisAylar.Hayvanlar);
         db.Hizmetler.AddRange(genelMuayene, kontrol, asiUygulama, rontgen, kanTahlili, gagaKesimi, pansuman, kisirlastirma, disTorpuleme,
                               karprofen, meloksikam, amoksisilin, probiyotik, aVitamini, icParazitTablet, kulakDamlasi, gozDamlasi, disParazitDamlasi);
         db.Asilar.AddRange(kuduz, karmaKopek, karmaKedi, losemi, bronsin, icParazit, rhd);
         db.Muayeneler.AddRange(dumanEskiMuayene, miaMuayene, miaKusmaMuayene, miaKontrolMuayene, pamukMuayene, limonMuayene, tosbiMuayene, boncukMuayene);
         db.Muayeneler.AddRange(sonIkiHafta.Muayeneler);
+        db.Muayeneler.AddRange(gecmisAylar.Muayeneler);
         db.Randevular.AddRange(randevular);
         db.AsiKayitlari.AddRange(asiKayitlari);
         db.AsiKayitlari.AddRange(sonIkiHafta.AsiKayitlari);
+        db.AsiKayitlari.AddRange(gecmisAylar.AsiKayitlari);
 
         // Boncuk'un yaklaşan kuduz aşısı için 2 gün önce hatırlatma hazırlanmış (hatırlatma geçmişi örneği).
         db.Hatirlatmalar.Add(new Hatirlatma

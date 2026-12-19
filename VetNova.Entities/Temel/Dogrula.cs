@@ -6,6 +6,24 @@ namespace VetNova.Entities;
 /// </summary>
 internal static class Dogrula
 {
+    // AsyncLocal: sabitlenen gün yalnızca o işlem akışında geçerlidir; aynı anda çalışan başka kodu etkilemez.
+    private static readonly AsyncLocal<DateTime?> SabitBugun = new();
+
+    /// <summary>
+    /// Örnek veri ileri bir güne göre kurulurken (sunum günü testi) "bugün"ü geçici olarak sabitler.
+    /// Uygulamada kullanılmaz; dönen nesne kapatılınca gerçek güne dönülür.
+    /// </summary>
+    public static IDisposable BugunuSabitle(DateTime bugun)
+    {
+        SabitBugun.Value = bugun.Date;
+        return new SabitlemeyiKaldir();
+    }
+
+    private sealed class SabitlemeyiKaldir : IDisposable
+    {
+        public void Dispose() => SabitBugun.Value = null;
+    }
+
     /// <summary>Boş bırakılamayan metin. Baştaki/sondaki boşlukları temizler.</summary>
     public static string Zorunlu(string? deger, string alanAdi)
     {
@@ -66,7 +84,7 @@ internal static class Dogrula
     /// <summary>Gelecekte olamayan tarih (doğum tarihi gibi). Boş bırakılabilir.</summary>
     public static DateTime? GelecekteOlamaz(DateTime? deger, string alanAdi)
     {
-        if (deger is not null && deger.Value.Date > DateTime.Today)
+        if (deger is not null && deger.Value.Date > (SabitBugun.Value ?? DateTime.Today))
             throw new GecersizVeriException(alanAdi, $"{alanAdi} bugünden sonra olamaz.");
         return deger;
     }

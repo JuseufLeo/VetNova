@@ -55,7 +55,7 @@ public class DemoVerisiYenilemeTestleri
             using var sonra = Fabrika();
             var bugun = DateTime.Today;
             Assert.False(sonra.Sahipler.Any(s => s.AdSoyad == "Silinmesi Gereken Kayıt"));
-            Assert.Equal(21, sonra.Sahipler.Count());
+            Assert.True(sonra.Sahipler.Count() > 21); // Elle yazılmış 21 sahip + geçmiş ayların sahipleri
             Assert.True(sonra.Randevular.Any(r => r.Hayvan.Ad == "Duman" && r.Durum == RandevuDurumu.Geldi
                                                && r.Tarih >= bugun && r.Tarih < bugun.AddDays(1)));
             Assert.True(sonra.Asilar.Single(a => a.Ad == "İç parazit uygulaması").ParazitUygulamasi);

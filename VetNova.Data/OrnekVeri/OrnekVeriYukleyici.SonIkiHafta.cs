@@ -193,8 +193,11 @@ public static partial class OrnekVeriYukleyici
         return veri;
     }
 
-    /// <summary>Tek bir ziyareti (randevu + muayene + kalemler + ödenmiş fatura, aşıysa aşı kaydı) oluşturur.</summary>
-    private static void Ziyaret(Katalog k, SonIkiHaftaVerisi veri, Hayvan hayvan, int no, ZiyaretTuru tur, DateTime saat, bool randevulu)
+    /// <summary>Tek bir ziyareti (randevu + muayene + kalemler + fatura, aşıysa aşı kaydı) oluşturur.</summary>
+    /// <param name="odemeOrani">Faturanın ödenen kısmı; son 2 haftanın hepsi ödenmiştir (varsayılan 1).</param>
+    /// <param name="asiYap">false: rutin ziyarette aşı yapılmaz (hasta aşısını daha önce olmuş).</param>
+    private static void Ziyaret(Katalog k, SonIkiHaftaVerisi veri, Hayvan hayvan, int no, ZiyaretTuru tur, DateTime saat, bool randevulu,
+                                decimal odemeOrani = 1m, bool asiYap = true)
     {
         bool egzotik = hayvan.Tur is not (HayvanTuru.Kedi or HayvanTuru.Kopek);
         var veteriner = egzotik ? k.DrElif : k.DrAhmet;
@@ -247,7 +250,7 @@ public static partial class OrnekVeriYukleyici
                 break;
 
             case ZiyaretTuru.Rutin:
-                var asi = hayvan.Tur switch
+                var asi = !asiYap ? null : hayvan.Tur switch
                 {
                     HayvanTuru.Kopek => no % 2 == 0 ? k.Kuduz : k.KarmaKopek,
                     HayvanTuru.Kedi => k.KarmaKedi,
@@ -281,7 +284,7 @@ public static partial class OrnekVeriYukleyici
             };
         }
 
-        muayene.Fatura = FaturaKes(muayene, odemeOrani: 1m); // Hepsi ödenmiş: "Bekleyen ödeme" kartı değişmez.
+        muayene.Fatura = FaturaKes(muayene, odemeOrani);
         veri.Muayeneler.Add(muayene);
     }
 }
