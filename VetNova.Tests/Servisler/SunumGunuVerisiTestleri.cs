@@ -141,10 +141,59 @@ public class SunumGunuVerisiTestleri(SunumVeritabani vt) : IClassFixture<SunumVe
         Assert.Contains(pano.BugununAkisi, r => r.Hayvan.Ad == "Mia");
 
         Assert.Equal((30, 27), (pano.HaftalikHastaSayisi.Values.Sum(), pano.GecenHaftaHastaSayisi));
-        Assert.Equal((1, 3), (pano.AsisiGecikmisSayisi, pano.AsisiYaklasanSayisi)); // Geçmiş aylar aşı uyarılarını şişirmez
+        Assert.Equal((5, 8), (pano.AsisiGecikmisSayisi, pano.AsisiYaklasanSayisi)); // Geçmiş aylar aşı uyarılarını şişirmez
         Assert.Equal(pano.BuAyYeniHastaSayisi, servis.Getir(IstatistikDonemi.BuAy, Bugun).YeniHasta.Simdiki);
         // Bu verideki bütün faturalar 2026'da kesildiği için yılın kalanı = ana ekrandaki bekleyen ödeme.
         Assert.Equal(pano.BekleyenOdemeTutari, servis.Getir(IstatistikDonemi.BuYil, Bugun).Kalan);
+    }
+
+    [Fact]
+    public void Fatura_numaralari_kesim_tarihiyle_birlikte_artar() => FaturaSirasiniKontrolEt(_fabrika, Bugun);
+
+    [Fact]
+    public void Yaklasan_ve_geciken_asilar_farkli_hasta_ve_sahiplerdedir_Mia_ve_Duman_degismez()
+    {
+        var satirlar = new AsiServisi(_fabrika).ListeGetir(null, [AsiDurumu.Gecikti, AsiDurumu.Yaklasiyor], Bugun).Satirlar;
+
+        // Yalnızca Mia iki kez geçer (biri gecikmiş, biri yaklaşan); geri kalan her satır ayrı hasta ve ayrı sahiptir.
+        var digerleri = satirlar.Where(s => s.HastaAdi != "Mia").ToList();
+        Assert.Equal(digerleri.Count, digerleri.Select(s => s.HayvanId).Distinct().Count());
+        Assert.Equal(digerleri.Count, digerleri.Select(s => s.SahipId).Distinct().Count());
+
+        Assert.Equal([("İç parazit uygulaması", 10), ("Karma aşı (kedi)", -5)],
+            satirlar.Where(s => s.HastaAdi == "Mia").Select(s => (s.AsiAdi, s.KalanGun!.Value)).OrderByDescending(s => s.Item2));
+        Assert.Equal(("Kuduz", 15), satirlar.Where(s => s.HastaAdi == "Duman").Select(s => (s.AsiAdi, s.KalanGun!.Value)).Single());
+
+        using var db = _fabrika();
+        Assert.All(db.AsiKayitlari.Include(a => a.Hayvan).ToList(),
+            a => Assert.True(a.Hayvan.OlusturmaTarihi.Date <= a.UygulamaTarihi.Date, $"{a.Hayvan.Ad}: aşısı kayıttan önce"));
+    }
+
+    [Theory]
+    [InlineData(19)]
+    [InlineData(28)]
+    public void Sunumdan_onceki_gunlerde_de_yeni_hasta_ve_asi_sayilari_dengelidir(int gun)
+    {
+        var bugun = new DateTime(2026, 12, gun);
+        IkinciVeritabaniyla(bugun, fabrika =>
+        {
+            Assert.InRange(new IstatistikServisi(fabrika).Getir(IstatistikDonemi.BuAy, bugun).YeniHasta.Yuzde!.Value, -10, 30);
+            var pano = new OzetServisi(fabrika).PanoyuGetir(bugun);
+            Assert.Equal((5, 8), (pano.AsisiGecikmisSayisi, pano.AsisiYaklasanSayisi));
+            FaturaSirasiniKontrolEt(fabrika, bugun);
+        });
+    }
+
+    /// <summary>Numaralar (Id) kesim tarihiyle artar; Faturalar ekranının listesi de aynı gün içinde dahil tam ters sıradadır.</summary>
+    private static void FaturaSirasiniKontrolEt(Func<VetNovaDbContext> fabrika, DateTime bugun)
+    {
+        using var db = fabrika();
+        var numarayaGore = db.Faturalar.OrderBy(f => f.Id).Select(f => new { f.Id, f.Tarih }).ToList();
+        Assert.All(numarayaGore.Zip(numarayaGore.Skip(1)),
+            c => Assert.True(c.First.Tarih <= c.Second.Tarih, $"{c.First.Id} ({c.First.Tarih}) / {c.Second.Id} ({c.Second.Tarih})"));
+
+        var liste = new FaturaServisi(fabrika).Ara(bugun: bugun);
+        Assert.Equal(numarayaGore.Select(f => f.Id).Reverse(), liste.Select(s => s.Id));
     }
 
     [Fact]

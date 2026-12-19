@@ -34,7 +34,7 @@ public static partial class OrnekVeriYukleyici
         var zeynep = new Sahip { AdSoyad = "Zeynep Arslan", Telefon = "0555 000 20 02", Eposta = "zeynep.arslan@example.com", Adres = "Menekşe Cad. No: 12/3", OlusturmaTarihi = AyOnce(14) };
         var mehmet = new Sahip { AdSoyad = "Mehmet Öztürk", Telefon = "0555 000 20 03", Adres = "Papatya Sok. No: 8", OlusturmaTarihi = AyOnce(6) };
         var ayse = new Sahip { AdSoyad = "Ayşe Kılıç", Telefon = "0555 000 20 04", Eposta = "ayse.kilic@example.com", OlusturmaTarihi = bugun.AddDays(-10) };
-        var burak = new Sahip { AdSoyad = "Burak Şahin", Telefon = "0555 000 20 05", Eposta = "burak.sahin@example.com", Adres = "Gül Sok. No: 21", OlusturmaTarihi = AyOnce(9) };
+        var burak = new Sahip { AdSoyad = "Burak Şahin", Telefon = "0555 000 20 05", Eposta = "burak.sahin@example.com", Adres = "Gül Sok. No: 21", OlusturmaTarihi = AyOnce(12) };
 
         // ---------- Hayvanlar (farklı türler) ----------
         var duman = new Hayvan { Sahip = can, Ad = "Duman", Tur = HayvanTuru.Kopek, Irk = "Golden Retriever", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2021, 3, 14), Kilo = 32.4m, MikrocipNo = "900123456789001", Kisir = true, OlusturmaTarihi = AyOnce(20) };
@@ -44,7 +44,7 @@ public static partial class OrnekVeriYukleyici
         var findik = new Hayvan { Sahip = mehmet, Ad = "Fındık", Tur = HayvanTuru.Kemirgen, Irk = "Suriye hamsteri", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2025, 6, 1), Kilo = 0.12m, OlusturmaTarihi = BuAy(3) };
         var tosbi = new Hayvan { Sahip = ayse, Ad = "Tosbi", Tur = HayvanTuru.Surungen, Irk = "Kırmızı yanaklı su kaplumbağası", Cinsiyet = Cinsiyet.Bilinmiyor, Kilo = 0.65m, OlusturmaTarihi = bugun.AddDays(-10) };
         var karamel = new Hayvan { Sahip = burak, Ad = "Karamel", Tur = HayvanTuru.Kedi, Irk = "Tekir", Cinsiyet = Cinsiyet.Erkek, DogumTarihi = new DateTime(2023, 5, 5), Kilo = 5.1m, OlusturmaTarihi = AyOnce(9) };
-        var boncuk = new Hayvan { Sahip = burak, Ad = "Boncuk", Tur = HayvanTuru.Kopek, Irk = "Pomeranian", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2022, 9, 9), Kilo = 3.0m, MikrocipNo = "900123456789008", Kisir = true, OlusturmaTarihi = AyOnce(9) };
+        var boncuk = new Hayvan { Sahip = burak, Ad = "Boncuk", Tur = HayvanTuru.Kopek, Irk = "Pomeranian", Cinsiyet = Cinsiyet.Disi, DogumTarihi = new DateTime(2022, 9, 9), Kilo = 3.0m, MikrocipNo = "900123456789008", Kisir = true, OlusturmaTarihi = AyOnce(12) };
 
         // ---------- Fiyat listesi (İşlem: sabit ücret, İlaç: adet başı) ----------
         var genelMuayene = new Islem { Ad = "Genel muayene", BirimFiyat = 750 };
@@ -234,6 +234,19 @@ public static partial class OrnekVeriYukleyici
             AsiKaydiOlustur(boncuk, kuduz, drAhmet, bugun.AddDays(-340)),      // 25 gün sonra: yaklaşıyor
             AsiKaydiOlustur(boncuk, bronsin, drAhmet, bugun.AddDays(-100)),
             AsiKaydiOlustur(pamuk, rhd, drElif, pamukMuayene.Tarih),
+
+            // Gecikmiş (Mia ile birlikte 5). Uygulama günü, hastanın klinikteki kayıt tarihinden sonradır.
+            AsiKaydiOlustur(ekHayvanlar["Max"], kuduz, drAhmet, bugun.AddDays(-395)),        // 30 gün geçti
+            AsiKaydiOlustur(ekHayvanlar["Bulut"], karmaKedi, drAhmet, bugun.AddDays(-383)),  // 18 gün geçti
+            AsiKaydiOlustur(ekHayvanlar["Çakıl"], bronsin, drAhmet, bugun.AddDays(-188)),    // 8 gün geçti
+            AsiKaydiOlustur(ekHayvanlar["Tarçın"], icParazit, drAhmet, bugun.AddDays(-93)),  // 3 gün geçti
+
+            // Yaklaşan (Duman, Mia ve Boncuk ile birlikte 8)
+            AsiKaydiOlustur(ekHayvanlar["Pofuduk"], icParazit, drElif, bugun.AddDays(-86)),  // 4 gün sonra
+            AsiKaydiOlustur(ekHayvanlar["Rocky"], kuduz, drAhmet, bugun.AddDays(-358)),      // 7 gün sonra
+            AsiKaydiOlustur(ekHayvanlar["Prenses"], karmaKedi, drAhmet, bugun.AddDays(-352)), // 13 gün sonra
+            AsiKaydiOlustur(ekHayvanlar["Odin"], karmaKopek, drAhmet, bugun.AddDays(-345)),  // 20 gün sonra
+            AsiKaydiOlustur(ekHayvanlar["Fıstık"], kuduz, drAhmet, bugun.AddDays(-337)),     // 28 gün sonra
         };
 
         // ---------- Kaydet ----------
