@@ -61,9 +61,9 @@ public class OzetServisi : ServisTemeli
         });
     }
 
-    /// <summary>Bu hafta ile geçen hafta arasındaki yüzde değişim (ör. 18 → "+18%"). Geçen hafta hiç hasta yoksa hesaplanamaz (null).</summary>
-    public static int? DegisimYuzdesi(int buHafta, int gecenHafta)
-        => gecenHafta == 0 ? null : (int)Math.Round((buHafta - gecenHafta) * 100.0 / gecenHafta);
+    /// <summary>İki dönem arasındaki yüzde değişim (ör. 18 → "+18%"). Önceki değer 0 ise hesaplanamaz (null).</summary>
+    public static int? DegisimYuzdesi(decimal simdiki, decimal onceki)
+        => onceki == 0 ? null : (int)Math.Round((simdiki - onceki) * 100 / onceki);
 
     /// <summary>Son 7 gün (bugün dahil); hiç muayene olmayan günler de 0 ile listede yer alır.</summary>
     private static Dictionary<DateTime, int> HaftalikSayilar(VetNovaDbContext db, DateTime bugun)
