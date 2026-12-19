@@ -62,5 +62,11 @@ public class HatirlatmaTaslagi
     /// </summary>
     public bool Onayli => KayitId is not null && OnaylananMetin == SatirSonlariniEsitle(Metin);
 
+    /// <summary>Kaydedilecek metnin uzunluğu (baştaki ve sondaki boşluklar sayılmaz); ekrandaki "312 / 2000" sayacı.</summary>
+    public int MetinUzunlugu => (Metin ?? string.Empty).Trim().Length;
+
+    /// <summary>Metin bu haliyle onaylanabilir mi? Boş ya da sınırı aşan metin onaylanamaz.</summary>
+    public bool OnaylanabilirMi => MetinUzunlugu is > 0 and <= Hatirlatma.EnFazlaMetin;
+
     internal static string SatirSonlariniEsitle(string? metin) => (metin ?? string.Empty).Replace("\r\n", "\n");
 }

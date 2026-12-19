@@ -59,6 +59,9 @@ public class AsiKaydiFormu : KayitFormu
     /// <summary>Kayıttan sonra ekranda gösterilecek kısa yazı ("Duman: Kuduz kaydedildi. Sonraki tarih 19.12.2027").</summary>
     public string KayitOzeti { get; private set; } = string.Empty;
 
+    /// <summary>Eklenen aşı kaydının Id'si; liste yenilenince bu satır seçilir.</summary>
+    public int KaydedilenId { get; private set; }
+
     /// <summary>Hasta, hekim ve aşı listelerini veritabanından okur (arka planda çağrılır).</summary>
     public static Listeler SecenekleriOku() => new(HastaSecenekleri(), HekimSecenekleri(), new AsiServisi().Listele());
 
@@ -81,6 +84,7 @@ public class AsiKaydiFormu : KayitFormu
             _hekim.EditValue is int hekimId ? hekimId : 0,
             tarih);
 
+        KaydedilenId = kayit.Id;
         var hastaAdi = _hasta.Text.Split(" · ")[0];
         KayitOzeti = $"{hastaAdi}: {_asi.Text} kaydedildi. Sonraki tarih {kayit.SonrakiTarih?.ToString("dd.MM.yyyy", Turkce)}";
     }

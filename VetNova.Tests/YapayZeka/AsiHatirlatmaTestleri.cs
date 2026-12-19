@@ -100,6 +100,19 @@ public class AsiHatirlatmaTestleri
         Assert.Equal(0, yz.CagriSayisi);
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(Hatirlatma.EnFazlaMetin, true)]
+    [InlineData(Hatirlatma.EnFazlaMetin + 1, false)]
+    public void Metin_siniri_onaydan_once_bilinir(int uzunluk, bool onaylanabilir)
+    {
+        var taslak = new HatirlatmaTaslagi { Metin = new string('a', uzunluk) + "  \n" }; // Sondaki boşluk sayılmaz
+
+        Assert.Equal(uzunluk, taslak.MetinUzunlugu);
+        Assert.Equal(onaylanabilir, taslak.OnaylanabilirMi);
+    }
+
     [Fact]
     public void Sablon_gecikmis_ve_yaklasan_asilari_ayri_cumlelerle_yazar()
     {

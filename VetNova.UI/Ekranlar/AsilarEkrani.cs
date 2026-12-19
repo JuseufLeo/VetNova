@@ -12,7 +12,8 @@ using static VetNova.UI.Arayuz;
 namespace VetNova.UI;
 
 /// <summary>
-/// Sol menüdeki "Aşılar ve hatırlatmalar" ekranı: üstte geciken / yaklaşan / güncel sayıları, altta süzülebilen aşı listesi.
+/// Sol menüdeki "Aşılar ve hatırlatmalar" ekranı: üstte geciken / yaklaşan / güncel sayıları, altta süzülebilen aşı listesi,
+/// sağda seçilen aşı için hatırlatma paneli (AsilarEkrani.Hatirlatma.cs).
 /// Her hayvan ve aşı için yalnızca en son kayıt görünür; durumlar AsiServisi'nden hazır gelir, ekran hesap yapmaz.
 /// </summary>
 /// <remarks>
@@ -53,6 +54,7 @@ public partial class AsilarEkrani : EkranTemeli
     private readonly TableLayoutPanel _kok = new() { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Tema.Zemin };
 
     private int _listeYuklemeNo;
+    private int? _secilecekId;
     private AsiListesiSatiri? _secili;
     private bool _listeDolduruluyor, _filtreSessiz, _kayitAciliyor;
 
@@ -66,7 +68,13 @@ public partial class AsilarEkrani : EkranTemeli
         _kok.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         _kok.Controls.Add(UstSatirOlustur(), 0, 0);
         _kok.Controls.Add(KartSatiriOlustur(), 0, 1);
-        _kok.Controls.Add(ListeOlustur(), 0, 2);
+
+        var govde = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, BackColor = Tema.Zemin, Margin = new Padding(0) };
+        govde.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        govde.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 410));
+        govde.Controls.Add(ListeOlustur(), 0, 0);
+        govde.Controls.Add(HatirlatmaPaneliOlustur(), 1, 0);
+        _kok.Controls.Add(govde, 0, 2);
         Padding = new Padding(0);
         Controls.Add(_kok);
 
@@ -76,6 +84,7 @@ public partial class AsilarEkrani : EkranTemeli
 
         Resize += (_, _) => Olcekle();
         Olcekle();
+        PaneliGoster();
     }
 
     public override string Baslik => "Aşılar ve hatırlatmalar";
@@ -123,14 +132,49 @@ public partial class AsilarEkrani : EkranTemeli
         _altBaslik.Text = suzuldu ? $"Filtreye uyan {satirlar.Count} aşı kaydı" : $"{satirlar.Count} aşı kaydı";
         _bosMesaj.Text = suzuldu ? "Bu arama ve filtreye uyan aşı kaydı bulunamadı." : "Henüz aşı kaydı yok.";
         _bosMesaj.Visible = satirlar.Count == 0;
+        PaneliGoster();
     }
 
-    /// <summary>Yenilenen listede seçili kaydı yeniden bulur. Kayıt listede yoksa hiçbir satır seçili olmaz.</summary>
+    /// <summary>
+    /// Yenilenen listede seçili kaydı yeniden bulur. Kayıt süzüldüğü için listede yoksa hiçbir satır seçili olmaz;
+    /// ama panelde yazılan ya da hazır bir hatırlatma varsa panel o hastada kalır (arama yapmak metni silmesin).
+    /// </summary>
     private void SatiraOdaklan(List<AsiListesiSatiri> satirlar)
     {
-        int sira = _secili is { } secili ? satirlar.FindIndex(s => s.AsiKaydiId == secili.AsiKaydiId) : -1;
+        int? id = _secilecekId ?? _secili?.AsiKaydiId;
+        _secilecekId = null;
+        int sira = id is null ? -1 : satirlar.FindIndex(s => s.AsiKaydiId == id);
         _gorunum.FocusedRowHandle = sira >= 0 ? _gorunum.GetRowHandle(sira) : GridControl.InvalidRowHandle;
-        _secili = sira >= 0 ? satirlar[sira] : null;
+        if (sira >= 0)
+            _secili = satirlar[sira];
+        else if (_taslak is null && !_yaziyor)
+            _secili = null;
+    }
+
+    /// <summary>
+    /// Listede başka satır seçildi. Panelde düzenlenmiş ama onaylanmamış metin varsa önce sorulur;
+    /// "Hayır" denirse seçim eski satıra döner. Yapay zeka yazıyorsa istek iptal edilir.
+    /// </summary>
+    private void SatirDegisti()
+    {
+        if (IsDisposed || _gorunum.GetFocusedRow() is not AsiListesiSatiri satir || satir.AsiKaydiId == _secili?.AsiKaydiId)
+            return;
+        if (!DuzenlemelerBirakilsinMi())
+        {
+            _listeDolduruluyor = true;
+            try
+            {
+                SatiraOdaklan((List<AsiListesiSatiri>)_tablo.DataSource);
+            }
+            finally
+            {
+                _listeDolduruluyor = false;
+            }
+            return;
+        }
+        TaslagiBirak();
+        _secili = satir;
+        PaneliGoster();
     }
 
     /// <summary>
@@ -150,6 +194,11 @@ public partial class AsilarEkrani : EkranTemeli
             using var form = new AsiKaydiFormu(secenekler, _secili?.HayvanId, _secili?.AsiId);
             if (form.ShowDialog(FindForm()) != DialogResult.OK)
                 return;
+            if (!_yaziyor && !Duzenlendi)
+            {
+                TaslagiBirak(); // Eski taslak artık güncel olmayabilir; yeni kayıt seçili gelsin
+                _secilecekId = form.KaydedilenId;
+            }
             await YenileAsync();
             _altBaslik.Text = $"✓ {form.KayitOzeti}";
         }
@@ -235,7 +284,7 @@ public partial class AsilarEkrani : EkranTemeli
 
     private Control ListeOlustur()
     {
-        var kutu = new YuvarlakPanel(Color.White) { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 0, 0) };
+        var kutu = new YuvarlakPanel(Color.White) { Dock = DockStyle.Fill, Margin = new Padding(0, 4, 14, 0) };
 
         _tablo.MainView = _gorunum;
         _tablo.ViewCollection.Add(_gorunum);
@@ -257,10 +306,11 @@ public partial class AsilarEkrani : EkranTemeli
             if (e.Value is null && e.Column.FieldName is (nameof(AsiListesiSatiri.SonHatirlatma) or nameof(AsiListesiSatiri.SonrakiTarih)))
                 e.DisplayText = "—";
         };
+        // Soru penceresi tablonun tıklama işleminin ortasında açılmasın diye değişiklik hemen ardından işlenir.
         _gorunum.FocusedRowChanged += (_, _) =>
         {
-            if (!_listeDolduruluyor && _gorunum.GetFocusedRow() is AsiListesiSatiri satir)
-                _secili = satir;
+            if (!_listeDolduruluyor && IsHandleCreated)
+                BeginInvoke(SatirDegisti);
         };
 
         _bosMesaj.BackColor = Color.White;
