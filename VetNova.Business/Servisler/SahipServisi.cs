@@ -62,8 +62,7 @@ public class SahipServisi : BaseServis<Sahip>
 
     protected override void KaydetmedenOnceKontrol(VetNovaDbContext db, Sahip sahip, Sahip? mevcut)
     {
-        if (string.IsNullOrWhiteSpace(sahip.Telefon))
-            throw new GecersizVeriException("Telefon", "Sahibin telefon numarası boş bırakılamaz; klinik sahibe ulaşabilmelidir.");
+        IletisimKurallari.TelefonZorunlu(sahip, "Sahibin telefon numarası boş bırakılamaz; klinik sahibe ulaşabilmelidir.");
     }
 
     protected override void SilmedenOnceKontrol(VetNovaDbContext db, Sahip sahip)

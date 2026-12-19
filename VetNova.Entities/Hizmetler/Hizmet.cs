@@ -28,6 +28,9 @@ public abstract class Hizmet : BaseEntity
     /// <summary>Ekranda görünecek tür adı: "İlaç" ya da "İşlem".</summary>
     public abstract string TurAdi { get; }
 
+    /// <summary>Ücretin nasıl hesaplandığının kısa açıklaması: "Adetle çarpılır" ya da "Sabit ücret".</summary>
+    public abstract string UcretSekli { get; }
+
     /// <summary>Verilen adet için toplam ücreti hesaplar.</summary>
     public abstract decimal FiyatHesapla(int adet);
 
