@@ -3,8 +3,8 @@ using VetNova.Entities;
 namespace VetNova.Business;
 
 /// <summary>
-/// Bir sahibe gönderilmek üzere hazırlanmış aşı hatırlatması (henüz kaydedilmedi).
-/// Telefon ve e-posta yalnızca ekranda "nereye gönderilecek" bilgisi içindir; yapay zekaya gönderilmez.
+/// Bir sahip için yazılmış aşı hatırlatması taslağı (onaylanınca kaydedilir).
+/// Telefon ve e-posta yalnızca ekranda iletişim bilgisi olarak gösterilir; yapay zekaya gönderilmez.
 /// </summary>
 public class HatirlatmaTaslagi
 {
@@ -19,7 +19,7 @@ public class HatirlatmaTaslagi
     /// <summary>Listede zamanı geçmiş aşı var mı (ekranda kırmızı gösterilir).</summary>
     public bool GecikmisVar { get; init; }
 
-    /// <summary>Mesaj metni. Hekim göndermeden önce düzenleyebilir.</summary>
+    /// <summary>Mesaj metni. Kullanıcı onaylamadan önce düzenleyebilir.</summary>
     public string Metin { get; set; } = string.Empty;
 
     /// <summary>true: yapay zeka yazdı. false: yapay zeka çalışmadığı için hazır şablon kullanıldı.</summary>

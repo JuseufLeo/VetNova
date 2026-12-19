@@ -1,9 +1,9 @@
 namespace VetNova.Entities;
 
 /// <summary>
-/// Sahibe gönderilmiş bir aşı hatırlatması. Bir mesaj aynı sahibin birden fazla aşısını kapsayabilir;
+/// Sahibe iletilmek üzere hazırlanıp onaylanmış bir aşı hatırlatması. Uygulama mesaj göndermez; kullanıcı metni kopyalayıp kendisi iletir. Bir mesaj aynı sahibin birden fazla aşısını kapsayabilir;
 /// bu yüzden aşı kayıtlarıyla çoka-çok (N–N) ilişkilidir.
-/// Kayıt, hekim "Gönderildi olarak işaretle" dediğinde oluşur; aynı aşı için tekrar hatırlatma önerilmez.
+/// Kayıt, kullanıcı metni onayladığında oluşur; aynı dönemde aynı aşı için tekrar hatırlatma önerilmez.
 /// </summary>
 public class Hatirlatma : BaseEntity
 {
@@ -12,12 +12,10 @@ public class Hatirlatma : BaseEntity
     public int SahipId { get; set; }
     public Sahip Sahip { get; set; } = null!;
 
-    /// <summary>Mesajın sahibe gönderildiği an.</summary>
-    public DateTime GonderimTarihi { get; set; } = DateTime.Now;
+    /// <summary>Metnin onaylandığı (hatırlatmanın hazırlandığı) an.</summary>
+    public DateTime HazirlanmaTarihi { get; set; } = DateTime.Now;
 
-    public HatirlatmaKanali Kanal { get; set; } = HatirlatmaKanali.Sms;
-
-    /// <summary>Sahibe giden mesajın tam metni (hekim düzenlemiş olabilir).</summary>
+    /// <summary>Onaylanan mesajın tam metni (kullanıcı düzenlemiş olabilir).</summary>
     public string Metin
     {
         get => _metin;

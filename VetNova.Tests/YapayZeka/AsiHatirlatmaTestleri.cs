@@ -194,11 +194,11 @@ public class AsiHatirlatmaServisiTestleri : VeritabaniTestiTemeli
     }
 
     [Fact]
-    public void Gonderilen_hatirlatma_kaydedilir_ve_ayni_donemde_tekrar_onerilmez()
+    public void Hazirlanan_hatirlatma_kaydedilir_ve_ayni_donemde_tekrar_onerilmez()
     {
         var test = SahipVeAsilariOlustur("Kayit");
 
-        var kayit = _hatirlatmalar.GonderildiOlarakKaydet(test.SahipId, test.KayitIdleri, "Sayın ..., aşı zamanı.", HatirlatmaKanali.Sms, yapayZekaIleHazirlandi: true);
+        var kayit = _hatirlatmalar.HazirlandiOlarakKaydet(test.SahipId, test.KayitIdleri, "Sayın ..., aşı zamanı.", yapayZekaIleHazirlandi: true);
 
         Assert.True(kayit.Id > 0);
         Assert.DoesNotContain(test.SahipId, _hatirlatmalar.SahipBazindaAdaylar().Keys);
@@ -206,7 +206,7 @@ public class AsiHatirlatmaServisiTestleri : VeritabaniTestiTemeli
 
         var gecmis = Assert.Single(_hatirlatmalar.HayvaninHatirlatmalari(test.Hayvan1));
         Assert.Equal(3, gecmis.AsiKayitlari.Count); // Ara tablo: tek mesaj, 3 aşı kaydı
-        Assert.Equal(HatirlatmaKanali.Sms, gecmis.Kanal);
+        Assert.Equal(DateTime.Today, gecmis.HazirlanmaTarihi.Date);
     }
 
     [Fact]
@@ -228,7 +228,7 @@ public class AsiHatirlatmaServisiTestleri : VeritabaniTestiTemeli
         var b = SahipVeAsilariOlustur("SahipB");
 
         var hata = Assert.Throws<GecersizVeriException>(() =>
-            _hatirlatmalar.GonderildiOlarakKaydet(a.SahipId, [b.KayitIdleri[0]], "Metin", HatirlatmaKanali.Sms, false));
+            _hatirlatmalar.HazirlandiOlarakKaydet(a.SahipId, [b.KayitIdleri[0]], "Metin", false));
         Assert.Contains("bu sahibin hayvanlarına ait değil", hata.Message);
     }
 
@@ -238,7 +238,7 @@ public class AsiHatirlatmaServisiTestleri : VeritabaniTestiTemeli
         var test = SahipVeAsilariOlustur("BosMetin");
 
         var hata = Assert.Throws<GecersizVeriException>(() =>
-            _hatirlatmalar.GonderildiOlarakKaydet(test.SahipId, test.KayitIdleri, "   ", HatirlatmaKanali.Eposta, false));
+            _hatirlatmalar.HazirlandiOlarakKaydet(test.SahipId, test.KayitIdleri, "   ", false));
         Assert.Equal("Hatırlatma metni", hata.AlanAdi);
     }
 }

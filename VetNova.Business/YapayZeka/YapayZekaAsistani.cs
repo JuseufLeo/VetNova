@@ -133,7 +133,7 @@ public class YapayZekaAsistani
 
     /// <summary>
     /// Aşısı yaklaşan veya geciken hayvanların sahiplerine, sahip başına tek bir kişisel hatırlatma mesajı hazırlar.
-    /// Hiçbir şey göndermez veya kaydetmez; hekim mesajı gönderince AsiHatirlatmaServisi.GonderildiOlarakKaydet çağrılır.
+    /// Hiçbir şey göndermez veya kaydetmez; kullanıcı metni onaylayınca AsiHatirlatmaServisi.HazirlandiOlarakKaydet çağrılır.
     /// Yapay zeka çalışmazsa mesaj hazır şablonla oluşturulur; bir kez hata alınınca kalan sahipler için
     /// beklemeden doğrudan şablona geçilir.
     /// </summary>

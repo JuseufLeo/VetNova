@@ -7,7 +7,7 @@ namespace VetNova.Business;
 
 /// <summary>
 /// Aşı hatırlatmalarının veritabanı tarafı: kime hatırlatma yapılacağını bulur (sahip başına gruplar),
-/// gönderilen hatırlatmayı kaydeder ve geçmişini listeler. Mesaj metnini YapayZekaAsistani hazırlar.
+/// onaylanan hatırlatmayı kaydeder ve geçmişini listeler. Mesaj metnini YapayZekaAsistani hazırlar.
 /// </summary>
 public class AsiHatirlatmaServisi : ServisTemeli
 {
@@ -24,7 +24,7 @@ public class AsiHatirlatmaServisi : ServisTemeli
     /// <summary>
     /// Hatırlatma bekleyen aşılar, sahiplere göre gruplanmış (anahtar: SahipId, değer: o sahibin aşı kayıtları).
     /// Zamanı geçmiş ve <paramref name="gunIcinde"/> gün içinde yaklaşan aşılar dahildir.
-    /// Bu dönem için zaten hatırlatılmış aşılar varsayılan olarak çıkarılır; aynı sahibe aynı mesaj iki kez gitmez.
+    /// Bu dönem için zaten hatırlatılmış aşılar varsayılan olarak çıkarılır; aynı sahip için aynı mesaj iki kez hazırlanmaz.
     /// </summary>
     public Dictionary<int, List<AsiKaydi>> SahipBazindaAdaylar(int gunIcinde = VarsayilanGun, DateTime? bugun = null, bool hatirlatilanlariDahilEt = false)
     {
@@ -43,9 +43,9 @@ public class AsiHatirlatmaServisi : ServisTemeli
             .ToDictionary(g => g.Key, g => g.OrderBy(k => k.SonrakiTarih).ToList());
     }
 
-    /// <summary>Hekim mesajı gönderdiğinde çağrılır: hatırlatmayı ve kapsadığı aşıları kaydeder.</summary>
-    public Hatirlatma GonderildiOlarakKaydet(int sahipId, IReadOnlyCollection<int> asiKaydiIdleri, string metin,
-                                             HatirlatmaKanali kanal, bool yapayZekaIleHazirlandi)
+    /// <summary>Kullanıcı metni onayladığında çağrılır: hatırlatmayı ve kapsadığı aşıları kaydeder.</summary>
+    public Hatirlatma HazirlandiOlarakKaydet(int sahipId, IReadOnlyCollection<int> asiKaydiIdleri, string metin,
+                                             bool yapayZekaIleHazirlandi)
         => Calistir(db =>
         {
             if (!db.Sahipler.Any(s => s.Id == sahipId))
@@ -65,32 +65,31 @@ public class AsiHatirlatmaServisi : ServisTemeli
             {
                 SahipId = sahipId,
                 Metin = metin, // Boşsa Hatirlatma sınıfı GecersizVeriException fırlatır.
-                Kanal = kanal,
                 YapayZekaIleHazirlandi = yapayZekaIleHazirlandi,
-                GonderimTarihi = DateTime.Now,
+                HazirlanmaTarihi = DateTime.Now,
                 AsiKayitlari = kayitlar,
             };
             new Repository<Hatirlatma>(db).Ekle(hatirlatma);
             return hatirlatma;
         });
 
-    /// <summary>Taslağı (hekim metni düzenlemiş olabilir) gönderildi olarak kaydeder.</summary>
-    public Hatirlatma GonderildiOlarakKaydet(HatirlatmaTaslagi taslak, HatirlatmaKanali kanal)
-        => GonderildiOlarakKaydet(taslak.SahipId, taslak.AsiKayitlari.Select(k => k.Id).ToList(), taslak.Metin, kanal, taslak.YapayZekaIleHazirlandi);
+    /// <summary>Taslağı (hekim metni düzenlemiş olabilir) hazırlandı olarak kaydeder.</summary>
+    public Hatirlatma HazirlandiOlarakKaydet(HatirlatmaTaslagi taslak)
+        => HazirlandiOlarakKaydet(taslak.SahipId, taslak.AsiKayitlari.Select(k => k.Id).ToList(), taslak.Metin, taslak.YapayZekaIleHazirlandi);
 
     /// <summary>Hayvanın hatırlatma geçmişi, yeniden eskiye (hasta kartı için).</summary>
     public List<Hatirlatma> HayvaninHatirlatmalari(int hayvanId)
         => Calistir(db => db.Hatirlatmalar.AsNoTracking()
             .Include(h => h.AsiKayitlari).ThenInclude(a => a.Asi)
             .Where(h => h.AsiKayitlari.Any(a => a.HayvanId == hayvanId))
-            .OrderByDescending(h => h.GonderimTarihi)
+            .OrderByDescending(h => h.HazirlanmaTarihi)
             .ToList());
 
     /// <summary>Her aşı kaydı için en son hatırlatma tarihi (hiç hatırlatılmadıysa sözlükte yok).</summary>
     private Dictionary<int, DateTime> SonHatirlatmaTarihleri(List<int> asiKaydiIdleri)
         => Calistir(db => db.AsiKayitlari.AsNoTracking()
             .Where(a => asiKaydiIdleri.Contains(a.Id) && a.Hatirlatmalar.Any())
-            .Select(a => new { a.Id, Son = a.Hatirlatmalar.Max(h => h.GonderimTarihi) })
+            .Select(a => new { a.Id, Son = a.Hatirlatmalar.Max(h => h.HazirlanmaTarihi) })
             .ToDictionary(x => x.Id, x => x.Son));
 
     /// <summary>

@@ -150,11 +150,8 @@ namespace VetNova.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<DateTime>("GonderimTarihi")
+                    b.Property<DateTime>("HazirlanmaTarihi")
                         .HasColumnType("datetime2");
-
-                    b.Property<int>("Kanal")
-                        .HasColumnType("int");
 
                     b.Property<string>("Metin")
                         .IsRequired()
@@ -172,7 +169,7 @@ namespace VetNova.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("GonderimTarihi");
+                    b.HasIndex("HazirlanmaTarihi");
 
                     b.HasIndex("SahipId");
 

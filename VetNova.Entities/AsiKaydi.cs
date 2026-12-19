@@ -41,6 +41,6 @@ public class AsiKaydi : BaseEntity
         SonrakiTarih = Asi.SonrakiTarihHesapla(UygulamaTarihi);
     }
 
-    /// <summary>Bu aşı için sahibe gönderilmiş hatırlatmalar.</summary>
+    /// <summary>Bu aşı için hazırlanmış hatırlatmalar.</summary>
     public List<Hatirlatma> Hatirlatmalar { get; set; } = new();
 }
