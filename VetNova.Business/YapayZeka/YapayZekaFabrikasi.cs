@@ -39,7 +39,8 @@ public static class YapayZekaFabrikasi
             return new OllamaServisi(bolum["OllamaAdresi"] ?? string.Empty, bolum["OllamaModeli"] ?? string.Empty, zamanAsimi);
 
         if (secim.Equals(Gemini, StringComparison.OrdinalIgnoreCase))
-            return new GeminiServisi(bolum["GeminiAnahtari"] ?? string.Empty, bolum["GeminiModeli"] ?? string.Empty, zamanAsimi);
+            return new GeminiServisi(bolum["GeminiAnahtari"] ?? string.Empty, bolum["GeminiModeli"] ?? string.Empty, zamanAsimi,
+                dusunmeSeviyesi: bolum["GeminiDusunmeSeviyesi"]);
 
         throw new IslemHatasiException(
             $"Bilinmeyen yapay zeka sağlayıcısı: \"{secim}\". appsettings.Local.json içindeki \"Saglayici\" alanına {Ollama} ya da {Gemini} yazın.");

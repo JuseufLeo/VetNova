@@ -116,6 +116,21 @@ public class KisiselBilgiMaskesiTestleri
     }
 
     [Theory]
+    [InlineData("minimal", true)]
+    [InlineData("", false)] // Ayar boşsa hiç gönderilmez: bazı modeller bu alanı kabul etmez
+    [InlineData(null, false)]
+    public async Task Gemini_dusunme_seviyesi_yalnizca_ayarda_varsa_gonderilir(string? seviye, bool gonderilir)
+    {
+        var baglanti = new SahteGeminiBaglantisi(HttpStatusCode.OK, """{"candidates":[{"content":{"parts":[{"text":"Sakin bir gün."}]}}]}""");
+        var gemini = new GeminiServisi("TEST-ANAHTARI", "deneme-model", TimeSpan.FromSeconds(5), baglanti, seviye);
+
+        await gemini.GunOzetiAsync(new PanoOzeti());
+
+        Assert.Equal(gonderilir, baglanti.SonGovde.Contains("\"thinkingConfig\":{\"thinkingLevel\":\"minimal\"}"));
+        Assert.Equal(gonderilir, baglanti.SonGovde.Contains("thinking"));
+    }
+
+    [Theory]
     [InlineData(HttpStatusCode.BadRequest, "API key not valid")]
     [InlineData(HttpStatusCode.Forbidden, "denied")]
     [InlineData(HttpStatusCode.TooManyRequests, "quota exceeded")]

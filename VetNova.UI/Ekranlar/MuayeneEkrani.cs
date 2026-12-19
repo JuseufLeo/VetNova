@@ -568,7 +568,7 @@ public class MuayeneEkrani : EkranTemeli
             _taslakOnaylandi = false;
             _tibbiMetin = taslak.TibbiKayit;
             _sahipMetin = taslak.SahipMesaji;
-            _yzDurumu.Text = $"Not {sure.Elapsed.TotalSeconds:0} saniyede düzenlendi · onay bekliyor{Arayuz.KaynakYazisi(taslak.Kaynak)}";
+            _yzDurumu.Text = $"Onay bekliyor · {sure.Elapsed.TotalSeconds:0} sn{Arayuz.KaynakYazisi(taslak.Kaynak)}";
             _onayla.Enabled = true;
             TaslakSekmesiniGoster();
             UyarilariGoster();
