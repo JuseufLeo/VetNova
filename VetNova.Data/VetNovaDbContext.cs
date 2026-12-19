@@ -26,6 +26,14 @@ public class VetNovaDbContext : DbContext
     public DbSet<Fatura> Faturalar => Set<Fatura>();
     public DbSet<Hatirlatma> Hatirlatmalar => Set<Hatirlatma>();
 
+    /// <summary>Her kayıttan önce değerlerin sütunlara sığdığı kontrol edilir (bkz. <see cref="KayitSinirlari"/>).</summary>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ChangeTracker.DetectChanges();
+        KayitSinirlari.Kontrol(ChangeTracker);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Yapilandirmalar klasöründeki tüm tablo ayar sınıflarını (IEntityTypeConfiguration) otomatik uygular.

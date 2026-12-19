@@ -958,6 +958,11 @@ public class MuayeneEkrani : EkranTemeli
         var baslik = Etiket("İşlem / ilaç", 9.5f, FontStyle.Bold, Tema.KoyuMetin, tekSatir: true);
         baslik.Margin = new Padding(0, 8, 12, 0);
 
+        // Uzunluklar veritabanındaki alanlarla aynı: fazlası yazılamaz, otomatik kayıt reddedilip yazı kaybolmaz.
+        _sikayet.Properties.MaxLength = _tani.Properties.MaxLength = 500;
+        _tedavi.Properties.MaxLength = 1000;
+        _doz.Properties.MaxLength = 100;
+
         _hizmetSecimi.Properties.NullText = string.Empty;
         _hizmetSecimi.Properties.NullValuePrompt = "İşlem veya ilaç ara / seç";
         _hizmetSecimi.Properties.DisplayMember = nameof(Secenek.Ad);

@@ -40,7 +40,8 @@ internal static class HataCevirici
         if (hata is InvalidOperationException && hata.Message.Contains(VeritabaniBaglantisi.AyarDosyasiAdi))
             return new IslemHatasiException(hata.Message, hata);
 
-        return new IslemHatasiException($"Beklenmeyen bir hata oluştu. Ayrıntı: {hata.Message}", hata);
+        // Teknik (çoğu zaman İngilizce) ayrıntı gösterilmez; iç hata olarak saklanır ve hata günlüğüne yazılır.
+        return new IslemHatasiException("Beklenmeyen bir hata oluştu, işlem tamamlanamadı. Bilgileri kontrol edip tekrar deneyin.", hata);
     }
 
     /// <summary>Hatanın kendisine ve iç hatalarına bakarak istenen türdeki hatayı bulur.</summary>
