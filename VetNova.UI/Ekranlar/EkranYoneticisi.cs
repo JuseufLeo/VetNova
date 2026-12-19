@@ -9,7 +9,7 @@ public enum EkranTuru
     Muayene,
     Asilar,
     Faturalar,
-    Raporlar,
+    Istatistikler,
     KlinikTanimlari,
 }
 

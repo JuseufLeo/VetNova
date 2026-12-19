@@ -56,7 +56,7 @@ public class AnaPencere : XtraForm
             [EkranTuru.Muayene] = () => new MuayeneEkrani(),
             [EkranTuru.Asilar] = () => new AsilarEkrani(),
             [EkranTuru.Faturalar] = () => new FaturalarEkrani(),
-            [EkranTuru.Raporlar] = () => new HazirlaniyorEkrani("Raporlar", "Muayene ve fatura PDF raporları burada olacak."),
+            [EkranTuru.Istatistikler] = () => new IstatistikEkrani(),
             [EkranTuru.KlinikTanimlari] = () => new KlinikTanimlariEkrani(),
         });
         _ekranlar.EkranDegisti += ekran =>
@@ -83,10 +83,9 @@ public class AnaPencere : XtraForm
             Olcum.Isaretle("anaekran");
 
             // Ana ekran açıldı: diğer ekranlar uygulama boştayken teker teker hazırlanır (ilk tıklamada beklenmesin).
-            // Bilgi amaçlı "Hazırlanıyor" ekranları zaten hafif olduğu için sıraya alınmaz.
             if (!_kapanis.IsCancellationRequested)
                 HazirlikGorevi = _ekranlar.ArkaPlandaHazirlaAsync(
-                    [EkranTuru.Takvim, EkranTuru.Hastalar, EkranTuru.Muayene, EkranTuru.Asilar, EkranTuru.Faturalar, EkranTuru.KlinikTanimlari], _kapanis.Token);
+                    [EkranTuru.Takvim, EkranTuru.Hastalar, EkranTuru.Muayene, EkranTuru.Asilar, EkranTuru.Faturalar, EkranTuru.Istatistikler, EkranTuru.KlinikTanimlari], _kapanis.Token);
 
             if (Olcum.Etkin)
                 await OlcumSenaryosu.CalistirAsync(this);
@@ -269,7 +268,7 @@ public class AnaPencere : XtraForm
         MenuOgesiEkle(menu, EkranTuru.Muayene, "Muayene", Simgeler.Muayene);
         MenuOgesiEkle(menu, EkranTuru.Asilar, "Aşılar ve hatırlatmalar", Simgeler.Asilar);
         MenuOgesiEkle(menu, EkranTuru.Faturalar, "Faturalar", Simgeler.Faturalar);
-        MenuOgesiEkle(menu, EkranTuru.Raporlar, "Raporlar", Simgeler.Raporlar);
+        MenuOgesiEkle(menu, EkranTuru.Istatistikler, "İstatistikler", Simgeler.Istatistikler);
         MenuOgesiEkle(menu, EkranTuru.KlinikTanimlari, "Klinik tanımları", Simgeler.Ayarlar);
 
         // En altta hekimin baş harfleri (sarı avatar): menünün altına yapışan küçük bir panel.
