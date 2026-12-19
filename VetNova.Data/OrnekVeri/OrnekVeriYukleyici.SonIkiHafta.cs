@@ -41,7 +41,13 @@ public static partial class OrnekVeriYukleyici
 
     /// <summary>Son 2 haftada kliniğe ilk kez gelen hasta. Gun: GunlukMuayeneSayisi dizisindeki sıra (0 = 13 gün önce).</summary>
     private sealed record YeniKayit(int Gun, string Sahip, string Telefon, string Ad, HayvanTuru Tur, string Irk,
-                                    Cinsiyet Cinsiyet, int YasGun, decimal Kilo, int VakaNo);
+                                    Cinsiyet Cinsiyet, int YasGun, decimal Kilo, int VakaNo, Vaka? OzelVaka = null);
+
+    /// <summary>Listelerdeki sıralı vakalara eklenmedi: eklenseydi bütün köpeklerin geçmişi değişirdi.</summary>
+    private static readonly Vaka OksurukVakasi =
+        new("3 gündür öksürük, geceleri artıyor", "kuru öksürük, boğaz hassas, ateş yok, akciğer sesleri temiz. park arkadaşında da varmış",
+            "Bulaşıcı trakeobronşit (barınak öksürüğü) şüphesi", "Meloksikam 1x1, 3 gün; 1 hafta dinlenme, diğer köpeklerden uzak tutulmalı", "Öksürük kontrolü",
+            k => [Kalem(k.GenelMuayene), Kalem(k.Meloksikam, 1, "1x1, 3 gün")]);
 
     // İki haftaya eşit yayılır: ay başında da ay sonunda da "bu ay yeni hasta" önceki aya yakın kalır.
     private static readonly YeniKayit[] YeniKayitlar =
@@ -49,7 +55,7 @@ public static partial class OrnekVeriYukleyici
         new(0, "Tuna Bilgin", "0555 000 31 01", "Kurabiye", HayvanTuru.Kopek, "Melez", Cinsiyet.Erkek, 210, 11.4m, 0),
         new(2, "Melis Çetin", "0555 000 31 02", "Latte", HayvanTuru.Kedi, "Scottish Fold", Cinsiyet.Disi, 400, 3.6m, 1),
         new(4, "Arda Güler", "0555 000 31 03", "Pırtık", HayvanTuru.Kedi, "Tekir", Cinsiyet.Erkek, 150, 2.4m, 4),
-        new(5, "Sevgi Ateş", "0555 000 31 04", "Bambam", HayvanTuru.Kopek, "Cocker Spaniel", Cinsiyet.Erkek, 900, 12.8m, 1),
+        new(5, "Sevgi Ateş", "0555 000 31 04", "Bambam", HayvanTuru.Kopek, "Cocker Spaniel", Cinsiyet.Erkek, 900, 12.8m, 1, OksurukVakasi),
         new(7, "Koray Deniz", "0555 000 31 05", "Melodi", HayvanTuru.Kus, "Kanarya", Cinsiyet.Bilinmiyor, 300, 0.03m, 1),
         new(9, "Esra Toprak", "0555 000 31 06", "Mırnav", HayvanTuru.Kedi, "Melez", Cinsiyet.Disi, 700, 3.9m, 0),
         new(11, "Yiğit Sarı", "0555 000 31 07", "Çorap", HayvanTuru.Kopek, "Terrier", Cinsiyet.Disi, 500, 7.9m, 4),
@@ -226,14 +232,14 @@ public static partial class OrnekVeriYukleyici
         };
         veri.Sahipler.Add(sahip);
         veri.Hayvanlar.Add(hayvan);
-        Ziyaret(k, veri, hayvan, y.VakaNo, ZiyaretTuru.Ilk, saat, randevulu: true);
+        Ziyaret(k, veri, hayvan, y.VakaNo, ZiyaretTuru.Ilk, saat, randevulu: true, ozelVaka: y.OzelVaka);
     }
 
     /// <summary>Tek bir ziyareti (randevu + muayene + kalemler + fatura, aşıysa aşı kaydı) oluşturur.</summary>
     /// <param name="odemeOrani">Faturanın ödenen kısmı; son 2 haftanın hepsi ödenmiştir (varsayılan 1).</param>
     /// <param name="asiYap">false: rutin ziyarette aşı yapılmaz (hasta aşısını daha önce olmuş).</param>
     private static void Ziyaret(Katalog k, SonIkiHaftaVerisi veri, Hayvan hayvan, int no, ZiyaretTuru tur, DateTime saat, bool randevulu,
-                                decimal odemeOrani = 1m, bool asiYap = true)
+                                decimal odemeOrani = 1m, bool asiYap = true, Vaka? ozelVaka = null)
     {
         bool egzotik = hayvan.Tur is not (HayvanTuru.Kedi or HayvanTuru.Kopek);
         var veteriner = egzotik ? k.DrElif : k.DrAhmet;
@@ -244,7 +250,7 @@ public static partial class OrnekVeriYukleyici
             HayvanTuru.Kus => KusVakalari,
             _ => KemirgenVeTavsanVakalari,
         };
-        var vaka = vakalar[no % vakalar.Length];
+        var vaka = ozelVaka ?? vakalar[no % vakalar.Length];
 
         var muayene = new Muayene { Hayvan = hayvan, Veteriner = veteriner, Tarih = saat.AddMinutes(5), Kilo = hayvan.Kilo };
 
