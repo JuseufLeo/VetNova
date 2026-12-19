@@ -445,31 +445,11 @@ public class AnaEkran : EkranTemeli
         ((BarSeriesView)seri.View).BarWidth = 0.6;
         _grafik.Series.Add(seri);
         if (_grafik.Diagram is XYDiagram diyagram)
-            GrafikEksenleriniAyarla(diyagram);
+            GrafikKutusu.EksenleriAyarla(diyagram);
 
         kutu.Controls.Add(_grafik);
         kutu.Controls.Add(baslik);
         return kutu;
-    }
-
-    private static void GrafikEksenleriniAyarla(XYDiagram diyagram)
-    {
-        diyagram.DefaultPane.BackColor = Color.White;
-        diyagram.DefaultPane.BorderVisible = false;
-        diyagram.AxisX.GridLines.Visible = false;
-        diyagram.AxisX.Tickmarks.Visible = false;
-        diyagram.AxisX.Color = Color.FromArgb(230, 230, 236);
-        diyagram.AxisX.Label.TextColor = Tema.GriMetin;
-        diyagram.AxisX.Label.Font = new Font("Segoe UI", 8f);
-        diyagram.AxisY.Label.Font = new Font("Segoe UI", 8f);
-        diyagram.AxisX.Label.ResolveOverlappingOptions.AllowHide = false;
-        diyagram.AxisX.QualitativeScaleOptions.AutoGrid = false; // Her gün için bir etiket
-        diyagram.AxisX.QualitativeScaleOptions.GridSpacing = 1; // Küçük ekranda gün adları gizlenmesin
-        diyagram.AxisY.GridLines.Color = Color.FromArgb(238, 238, 242);
-        diyagram.AxisY.Visibility = DefaultBoolean.True;
-        diyagram.AxisY.Color = Color.White;
-        diyagram.AxisY.Tickmarks.Visible = false;
-        diyagram.AxisY.Label.TextColor = Tema.GriMetin;
     }
 
     private void GrafigiDoldur(PanoOzeti pano)
@@ -486,7 +466,7 @@ public class AnaEkran : EkranTemeli
         }
         if (_grafik.Diagram is XYDiagram diyagram)
         {
-            GrafikEksenleriniAyarla(diyagram);
+            GrafikKutusu.EksenleriAyarla(diyagram);
             // Hasta sayısı tam sayıdır: eksen 0'dan başlar, aralık tam sayı, etiketler ondalıksız.
             int enFazla = pano.HaftalikHastaSayisi.Values.DefaultIfEmpty(0).Max();
             int ust = Math.Max(4, enFazla + 1);
