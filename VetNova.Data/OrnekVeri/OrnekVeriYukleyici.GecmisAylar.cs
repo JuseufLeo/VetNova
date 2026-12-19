@@ -94,7 +94,7 @@ public static partial class OrnekVeriYukleyici
                 {
                     var tur = ZiyaretTuru.Ilk;
                     // Sıra: kontrol günü gelen hasta, listeye yeni katılan hasta (aylara yayılır), bir süredir gelmeyen hasta.
-                    var gelmeyenler = hastalar.Where(h => h.KontrolGunu is null && h.SonZiyaret < gun.AddDays(-21)).ToList();
+                    var gelmeyenler = hastalar.Where(h => h.KontrolGunu is null && h.SonZiyaret < gun.AddDays(-12)).ToList();
                     bool yeniHasta = yeniler.Count > 0
                         && (gelmeyenler.Count == 0 || rnd.Next(toplamZiyaret - ziyaretNo) * 10 < yeniler.Count * 16);
                     var hasta = hastalar.Where(h => h.KontrolGunu <= gun && h.SonZiyaret < gun).MinBy(h => h.KontrolGunu);
@@ -107,7 +107,7 @@ public static partial class OrnekVeriYukleyici
                         hasta = new GecmisHasta { Hayvan = yeniler.Dequeue() };
                         hastalar.Add(hasta);
                         // İlk haftalarda gelenlerin çoğu kliniğin eski hastası, sonra katılanların çoğu yeni kayıttır.
-                        TarihleriAyarla(hasta.Hayvan, gun, yeniKayit: rnd.Next(100) < (hafta < 4 ? 25 : 75), rnd);
+                        TarihleriAyarla(hasta.Hayvan, gun, yeniKayit: rnd.Next(100) < (hafta < 6 ? 20 : 90), rnd);
                         veri.Hayvanlar.Add(hasta.Hayvan);
                         if (!veri.Sahipler.Contains(hasta.Hayvan.Sahip))
                             veri.Sahipler.Add(hasta.Hayvan.Sahip);
