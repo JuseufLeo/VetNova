@@ -37,8 +37,10 @@ public class AnaPencere : XtraForm
         Text = "VetNova";
         IconOptions.SvgImage = Simgeler.Logo;
         StartPosition = FormStartPosition.CenterScreen;
-        Size = new Size(1440, 900);
-        MinimumSize = new Size(1100, 700);
+        var alan = Screen.FromPoint(Cursor.Position).WorkingArea.Size; // Pencere, farenin bulunduğu ekranda açılır
+        Size = PencereBoyutu.Sigdir(new Size(1440, 900), alan);
+        MinimumSize = PencereBoyutu.Sigdir(PencereBoyutu.TasarimEnKucuk, alan);
+        ResizeEnd += (_, _) => EnKucukBoyutuGuncelle(); // Başka ekrana sürüklenmiş olabilir
 
         _icerik = new Panel { Dock = DockStyle.Fill, BackColor = Tema.Zemin };
         _menu = MenuOlustur();
@@ -98,6 +100,23 @@ public class AnaPencere : XtraForm
         base.OnHandleCreated(e);
         PencereBasligi.Boya(Handle, Tema.Lacivert, Color.White);
     }
+
+    /// <summary>Ekran çözünürlüğü değişince (ör. projeksiyon takılınca) pencere yeni ekrana sığdırılır.</summary>
+    protected override void WndProc(ref Message m)
+    {
+        const int WM_DISPLAYCHANGE = 0x007E;
+        base.WndProc(ref m);
+        if (m.Msg == WM_DISPLAYCHANGE && IsHandleCreated)
+            BeginInvoke(() =>
+            {
+                EnKucukBoyutuGuncelle();
+                if (WindowState == FormWindowState.Normal)
+                    Bounds = PencereBoyutu.Sigdir(Bounds, Screen.FromControl(this).WorkingArea);
+            });
+    }
+
+    private void EnKucukBoyutuGuncelle()
+        => MinimumSize = PencereBoyutu.Sigdir(PencereBoyutu.TasarimEnKucuk, Screen.FromControl(this).WorkingArea.Size);
 
     /// <summary>
     /// Kapanmadan önce ekranlara kaybolacak yazı olup olmadığı sorulur. Varsa kullanıcı onaylamadan pencere kapanmaz;
