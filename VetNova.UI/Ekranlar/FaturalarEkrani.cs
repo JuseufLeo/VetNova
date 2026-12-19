@@ -433,6 +433,9 @@ public class FaturalarEkrani : EkranTemeli
             Sutun(nameof(FaturaListesiSatiri.Kalan), "Kalan", 95, "N2", " ₺"),
             Sutun(nameof(FaturaListesiSatiri.DurumAdi), "Durum", 120),
         });
+        // Pencere daralınca sütunlar küçülür; fatura numarası ise hiçbir zaman "…" ile kesilmez.
+        _gorunum.Columns[nameof(FaturaListesiSatiri.FaturaNo)].MinWidth =
+            TextRenderer.MeasureText(Fatura.NumaraUret(DateTime.Today, 888888), _gorunum.Appearance.Row.Font).Width + 16;
         _gorunum.CustomDrawCell += HucreCiz;
         _gorunum.FocusedRowChanged += async (_, _) =>
         {
