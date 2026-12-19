@@ -27,7 +27,6 @@ public partial class AsilarEkrani
     private YapayZekaAsistani? _asistan;
     private CancellationTokenSource? _yzIptal;
     private HatirlatmaTaslagi? _taslak;
-    private string _temizMetin = string.Empty; // Yapay zekanın yazdığı ya da en son onaylanan metin
     private bool _yaziyor, _onaySuruyor, _kopyalandi, _metinYukleniyor;
 
     private readonly LabelControl _panelBos = Etiket("Hatırlatma hazırlamak için listeden bir aşı seçin.", 11f, FontStyle.Regular, Tema.SolukBeyaz);
@@ -48,7 +47,13 @@ public partial class AsilarEkrani
     private const int KapsamSatiri = 3, UyariSatiri = 4;
 
     /// <summary>Panelde düzenlenmiş ama onaylanmamış metin var mı?</summary>
-    private bool Duzenlendi => _taslak is { Onayli: false } taslak && taslak.Metin != _temizMetin;
+    private bool Duzenlendi => _taslak is { OnaysizDegisiklikVar: true };
+
+    /// <summary>Uygulama kapanırken sorulacak metin: düzenlenmiş ama onaylanmamış hatırlatma varsa kapatmadan önce sorulur.</summary>
+    public override string? KapanisUyarisi => Duzenlendi
+        ? $"Aşılar ekranında {_secili?.HastaAdi} için düzenlediğiniz hatırlatma metni henüz onaylanmadı. " +
+          "VetNova'yı kapatırsanız yaptığınız değişiklikler silinir."
+        : null;
 
     /// <summary>Düzenlenmiş ama onaylanmamış metin silinmeden önce sorar. Böyle bir metin yoksa sormadan true döner.</summary>
     private bool DuzenlemelerBirakilsinMi()
@@ -71,9 +76,8 @@ public partial class AsilarEkrani
             taslak.Metin = taslak.Metin.Replace("\r\n", "\n"); // Panelde tek biçim: karşılaştırmalar satır sonundan etkilenmesin
         _taslak = taslak;
         _kopyalandi = false;
-        _temizMetin = taslak?.Metin ?? string.Empty;
         _metinYukleniyor = true;
-        _metin.Text = _temizMetin.Replace("\n", "\r\n"); // Metin kutusu Windows satır sonu ister
+        _metin.Text = (taslak?.Metin ?? string.Empty).Replace("\n", "\r\n"); // Metin kutusu Windows satır sonu ister
         _metinYukleniyor = false;
     }
 
@@ -125,8 +129,6 @@ public partial class AsilarEkrani
         try
         {
             await Task.Run(() => _hatirlatmalar.Onayla(taslak));
-            if (_taslak == taslak)
-                _temizMetin = taslak.Metin;
         }
         catch (Exception hata)
         {

@@ -348,6 +348,39 @@ public class AsiHatirlatmaServisiTestleri : VeritabaniTestiTemeli
     }
 
     [Fact]
+    public void Onaylanmamis_degisiklik_yalnizca_metin_degisince_vardir()
+    {
+        Assert.False(new HatirlatmaTaslagi().OnaysizDegisiklikVar);
+
+        var taslak = new HatirlatmaTaslagi { Metin = "Merhaba\nGörüşmek üzere" };
+        Assert.False(taslak.OnaysizDegisiklikVar); // Dokunulmamış taslak için kapanışta soru sorulmaz
+
+        taslak.Metin = "Merhaba\r\nGörüşmek üzere";
+        Assert.False(taslak.OnaysizDegisiklikVar); // Metin kutusunun satır sonu değişiklik değildir
+
+        taslak.Metin = "Merhaba, bekliyoruz";
+        Assert.True(taslak.OnaysizDegisiklikVar);
+
+        taslak.Metin = "Merhaba\nGörüşmek üzere";
+        Assert.False(taslak.OnaysizDegisiklikVar); // Değişiklik geri alındı
+    }
+
+    [Fact]
+    public async Task Onaylanan_metin_degisiklik_sayilmaz_sonraki_duzenleme_sayilir()
+    {
+        var test = SahipVeAsilariOlustur("KapanisSorusu");
+        var taslak = await new YapayZekaAsistani(new SahteYapayZeka("Aşı zamanı geldi."), Fabrika).HatirlatmaHazirlaAsync(test.KayitIdleri[0]);
+        taslak.Metin += " Bekliyoruz.";
+        Assert.True(taslak.OnaysizDegisiklikVar);
+
+        _hatirlatmalar.Onayla(taslak);
+        Assert.False(taslak.OnaysizDegisiklikVar);
+
+        taslak.Metin += " Sevgiler.";
+        Assert.True(taslak.OnaysizDegisiklikVar);
+    }
+
+    [Fact]
     public async Task Cift_tiklama_iki_kayit_acmaz()
     {
         var test = SahipVeAsilariOlustur("CiftTik");

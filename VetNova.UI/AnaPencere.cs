@@ -63,7 +63,13 @@ public class AnaPencere : XtraForm
             Text = $"VetNova — {ekran.Baslik}";
             MenuSeciminiGuncelle();
         };
-        FormClosing += (_, _) => _kapanis.Cancel(); // Arka plandaki hazırlık dursun
+        FormClosing += (_, e) =>
+        {
+            if (KapanisiOnayla())
+                _kapanis.Cancel(); // Arka plandaki hazırlık dursun
+            else
+                e.Cancel = true;
+        };
 
         Shown += (_, _) => Olcum.Isaretle("pencere");
         Load += async (_, _) =>
@@ -90,6 +96,23 @@ public class AnaPencere : XtraForm
     {
         base.OnHandleCreated(e);
         PencereBasligi.Boya(Handle, Tema.Lacivert, Color.White);
+    }
+
+    /// <summary>
+    /// Kapanmadan önce ekranlara kaybolacak yazı olup olmadığı sorulur. Varsa kullanıcı onaylamadan pencere kapanmaz;
+    /// "Hayır" derse o yazının bulunduğu ekran açılır, böylece metni hemen onaylayabilir.
+    /// </summary>
+    private bool KapanisiOnayla()
+    {
+        foreach (var (tur, uyari) in _ekranlar.KapanisUyarilari())
+        {
+            if (Arayuz.Onayla(this, uyari + "\n\nYine de kapatılsın mı?"))
+                continue;
+            if (_ekranlar.Gecerli != tur)
+                _ = GosterAsync(tur);
+            return false;
+        }
+        return true;
     }
 
     /// <summary>

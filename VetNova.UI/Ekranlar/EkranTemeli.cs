@@ -24,4 +24,10 @@ public abstract class EkranTemeli : XtraUserControl
     /// Varsayılan: bir şey yapmaz. Veri gösteren ekranlar bunu ezer.
     /// </summary>
     public virtual Task YenileAsync() => Task.CompletedTask;
+
+    /// <summary>
+    /// Uygulama kapanırsa kaybolacak bir şey varsa kullanıcıya gösterilecek uyarı; yoksa null (sormadan kapanır).
+    /// Varsayılan: null. Kaydedilmemiş yazı tutan ekranlar bunu ezer.
+    /// </summary>
+    public virtual string? KapanisUyarisi => null;
 }

@@ -35,6 +35,12 @@ public class EkranYoneticisi
     /// <summary>Daha önce oluşturulmuş bir ekran (oluşturulmadıysa null).</summary>
     public EkranTemeli? Getir(EkranTuru tur) => _acilanlar.GetValueOrDefault(tur);
 
+    /// <summary>Kapanınca kaybolacak yazısı olan ekranlar ve uyarıları. O an görünmeyen ekranlar da sayılır.</summary>
+    public List<(EkranTuru Tur, string Uyari)> KapanisUyarilari()
+        => _acilanlar.Where(e => e.Value.KapanisUyarisi is not null)
+                     .Select(e => (e.Key, e.Value.KapanisUyarisi!))
+                     .ToList();
+
     /// <summary>Ekran değiştiğinde (ör. pencere başlığını ve menü seçimini güncellemek için). Veri yenilenmeden önce çağrılır.</summary>
     public event Action<EkranTemeli>? EkranDegisti;
 

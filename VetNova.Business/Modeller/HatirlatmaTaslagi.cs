@@ -8,6 +8,9 @@ namespace VetNova.Business;
 /// </summary>
 public class HatirlatmaTaslagi
 {
+    private string _metin = string.Empty;
+    private string? _ilkMetin; // Yapay zekanın (ya da şablonun) yazdığı, henüz dokunulmamış metin
+
     /// <summary>
     /// "Hatırlatma hazırla" denildiğinde listede seçili olan aşı kaydı (toplu hazırlamada null). Cevap gelene kadar
     /// başka satır seçildiyse ekran bu numaraya bakar ve mesajı yanlış hastada göstermez.
@@ -32,7 +35,15 @@ public class HatirlatmaTaslagi
     public bool GecikmisVar { get; init; }
 
     /// <summary>Mesaj metni. Kullanıcı onaylamadan önce düzenleyebilir.</summary>
-    public string Metin { get; set; } = string.Empty;
+    public string Metin
+    {
+        get => _metin;
+        set
+        {
+            _metin = value;
+            _ilkMetin ??= value;
+        }
+    }
 
     /// <summary>true: yapay zeka yazdı. false: yapay zeka çalışmadığı için hazır şablon kullanıldı.</summary>
     public bool YapayZekaIleHazirlandi { get; init; }
@@ -61,6 +72,13 @@ public class HatirlatmaTaslagi
     /// Satır sonu biçimi (\n ya da metin kutusunun \r\n'i) değişiklik sayılmaz.
     /// </summary>
     public bool Onayli => KayitId is not null && OnaylananMetin == SatirSonlariniEsitle(Metin);
+
+    /// <summary>
+    /// Kullanıcının yazdığı ama onaylamadığı bir değişiklik var mı? Metin, en son onaylanan halinden (hiç onaylanmadıysa
+    /// yapay zekanın yazdığı halinden) farklıysa true. Ekran bu metni silmeden ve uygulama kapanmadan önce sorar.
+    /// </summary>
+    public bool OnaysizDegisiklikVar
+        => SatirSonlariniEsitle(Metin) != (OnaylananMetin ?? SatirSonlariniEsitle(_ilkMetin));
 
     /// <summary>Kaydedilecek metnin uzunluğu (baştaki ve sondaki boşluklar sayılmaz); ekrandaki "312 / 2000" sayacı.</summary>
     public int MetinUzunlugu => (Metin ?? string.Empty).Trim().Length;
