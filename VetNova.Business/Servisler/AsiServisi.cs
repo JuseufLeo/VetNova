@@ -62,6 +62,52 @@ public class AsiServisi : BaseServis<Asi>
             .OrderBy(a => a.SonrakiTarih)
             .ToList());
 
+    /// <summary>
+    /// Aşılar ekranının listesi: her hayvan + aşı için en son kayıt; önce gecikenler, sonra yaklaşanlar.
+    /// Arama hasta, sahip ve aşı adında yapılır.
+    /// </summary>
+    /// <param name="bugun">Testler "bugün"ü sabitleyebilsin diye; verilmezse gerçek bugün.</param>
+    public AsiListesi ListeGetir(string? aranan = null, AsiDurumu? durum = null, DateTime? bugun = null)
+        => Calistir(db =>
+        {
+            var gun = (bugun ?? DateTime.Today).Date;
+            var sonHatirlatmalar = db.AsiKayitlari.AsNoTracking()
+                .Where(a => a.Hatirlatmalar.Any())
+                .Select(a => new { a.Id, Son = a.Hatirlatmalar.Max(h => h.HazirlanmaTarihi) })
+                .ToDictionary(x => x.Id, x => x.Son);
+
+            var hepsi = GuncelKayitlar(db).Select(a => new AsiListesiSatiri
+            {
+                AsiKaydiId = a.Id,
+                HayvanId = a.HayvanId,
+                HastaAdi = a.Hayvan.Ad,
+                HastaTuru = a.Hayvan.Tur,
+                SahipId = a.Hayvan.SahipId,
+                SahipAdi = a.Hayvan.Sahip.AdSoyad,
+                AsiAdi = a.Asi.Ad,
+                UygulamaTarihi = a.UygulamaTarihi,
+                SonrakiTarih = a.SonrakiTarih,
+                KalanGun = AsiDurumKurali.KalanGun(a, gun),
+                Durum = AsiDurumKurali.Hesapla(a, gun),
+                SonHatirlatma = sonHatirlatmalar.TryGetValue(a.Id, out var son) ? son : null,
+            }).ToList();
+
+            var metin = Kucult(aranan);
+            return new AsiListesi
+            {
+                Sayilar = Enum.GetValues<AsiDurumu>().ToDictionary(d => d, d => hepsi.Count(s => s.Durum == d)),
+                Satirlar = hepsi
+                    .Where(s => durum is null || s.Durum == durum)
+                    .Where(s => metin.Length == 0 || new[] { s.HastaAdi, s.SahipAdi, s.AsiAdi }.Any(a => Kucult(a).Contains(metin)))
+                    .OrderBy(s => s.Durum).ThenBy(s => s.SonrakiTarih ?? DateTime.MaxValue).ThenBy(s => s.HastaAdi)
+                    .ToList(),
+            };
+        });
+
+    private static readonly System.Globalization.CultureInfo Turkce = new("tr-TR");
+
+    private static string Kucult(string? metin) => (metin ?? string.Empty).Trim().ToLower(Turkce);
+
     /// <summary>Her hayvan + aşı çiftinin en son kaydı (bkz. <see cref="AsiDurumKurali.EnSonKayitlar"/>).</summary>
     private static List<AsiKaydi> GuncelKayitlar(VetNovaDbContext db)
         => AsiDurumKurali.EnSonKayitlar(KayitSorgusu(db).ToList());
