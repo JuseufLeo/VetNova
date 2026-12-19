@@ -79,7 +79,7 @@ internal static class AramaSozlugu
         @"gelen\p{L}*|geldi|gelmiş|getirilen\p{L}*|olan\p{L}*|olup|olmuş|görülen\p{L}*|konan|konulan|yapılan|bekleyen\p{L}*|kalan\p{L}*|" +
         @"nedeniyle|sebebiyle|yüzünden|bulunan|tanı|tanısı|tanılı|tüy|tüyü|tüyleri|yem|yemek|mama|" +
         @"ve|ile|veya|ya|da|de|için|göster|listele|bul|getir|ara|hangi|hangileri|kim|kimler|kimin|tüm|bütün|hepsi|bana|var|bir|lütfen|olarak|" +
-        @"bey\p{L}*|hanım\p{L}*");
+        @"tel|telefon\p{L}*|numara\p{L}*|no|(?:mikro)?çip\p{L}*|bey(?:in|e|i|den|le)?|hanım(?:ın|a|ı|dan|la)?");
 
     private static readonly Desen TarihKelimesi = new(
         @"bugün\p{L}*|dün|dünkü\p{L}*|dünden|bu|geçen|geçtiğimiz|önceki|son|gün|günde|günlük|günün|hafta|haftaki|haftada|haftanın|ay|ayda|ayki|ayın|ayı|ayında|" +
