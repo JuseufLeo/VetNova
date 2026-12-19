@@ -22,6 +22,9 @@ public class HastaListesiSatiri
     public DateTime? SonZiyaret { get; init; }
     public int ZiyaretSayisi { get; init; }
 
+    /// <summary>Akıllı aramada hastanın neden listede olduğu ("09.11.2026 · 3 kez kusma"); normal listede boştur.</summary>
+    public string? EslesenKayit { get; set; }
+
     public string TurAdi => Tur.GorunenAd();
 
     /// <summary>"Golden Retriever" ya da ırk boşsa türün adı.</summary>

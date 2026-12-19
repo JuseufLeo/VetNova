@@ -26,16 +26,7 @@ public class HayvanServisi : BaseServis<Hayvan>
     public List<HastaListesiSatiri> HastaListesi(string? arama = null)
         => Calistir(db =>
         {
-            var satirlar = db.Hayvanlar.AsNoTracking()
-                .Select(h => new HastaListesiSatiri
-                {
-                    Id = h.Id, Ad = h.Ad, Tur = h.Tur, Irk = h.Irk, Cinsiyet = h.Cinsiyet, DogumTarihi = h.DogumTarihi,
-                    MikrocipNo = h.MikrocipNo, Alerjiler = h.Alerjiler,
-                    SahipId = h.SahipId, SahipAdi = h.Sahip.AdSoyad, SahipTelefon = h.Sahip.Telefon,
-                    SonZiyaret = h.Muayeneler.Max(m => (DateTime?)m.Tarih),
-                    ZiyaretSayisi = h.Muayeneler.Count,
-                })
-                .ToList();
+            var satirlar = ListeSatirlari(db.Hayvanlar);
 
             // Türkçe harfler (İ/ı) veritabanı karşılaştırmasında doğru eşleşmeyebildiği için arama bellekte yapılır;
             // klinikteki hasta sayısı için bu yeterince hızlıdır.
@@ -48,6 +39,19 @@ public class HayvanServisi : BaseServis<Hayvan>
 
             return satirlar.OrderBy(s => s.Ad, StringComparer.Create(Turkce, ignoreCase: true)).ToList();
         });
+
+    /// <summary>Hayvanların liste satırları; akıllı arama da aynı satırları kullanır.</summary>
+    internal static List<HastaListesiSatiri> ListeSatirlari(IQueryable<Hayvan> hayvanlar)
+        => hayvanlar.AsNoTracking()
+            .Select(h => new HastaListesiSatiri
+            {
+                Id = h.Id, Ad = h.Ad, Tur = h.Tur, Irk = h.Irk, Cinsiyet = h.Cinsiyet, DogumTarihi = h.DogumTarihi,
+                MikrocipNo = h.MikrocipNo, Alerjiler = h.Alerjiler,
+                SahipId = h.SahipId, SahipAdi = h.Sahip.AdSoyad, SahipTelefon = h.Sahip.Telefon,
+                SonZiyaret = h.Muayeneler.Max(m => (DateTime?)m.Tarih),
+                ZiyaretSayisi = h.Muayeneler.Count,
+            })
+            .ToList();
 
     private static readonly System.Globalization.CultureInfo Turkce = new("tr-TR");
 
