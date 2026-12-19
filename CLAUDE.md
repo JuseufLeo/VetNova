@@ -4,7 +4,6 @@ Bu dosya, VetNova projesinde çalışan Claude Code'un okuması için hazırland
 
 ## 1. Kullanıcı ve çalışma şekli
 
-- Kullanıcı: Yusuf Aslan (GitHub: `JuseufLeo`), yazılım mühendisliği 1. sınıf öğrencisi.
 - Kullanıcı ürün yöneticisi rolünde. Kodu ve teknik kararları Claude yazar ve verir; kullanıcı yön verir ve onaylar.
 - Her zaman **Türkçe** ve **sade dille** anlat. Teknik terim kullanırsan bir cümleyle ne olduğunu açıkla.
 - **Adım adım ilerle.** Her aşamanın sonunda ne yaptığını kısaca söyle ve bir sonrakine geçmeden onay iste.
@@ -109,7 +108,7 @@ Prototip: https://claude.ai/artifact/953YNctFBiz4aPvpKcMcuw ("B — SEÇİLEN TA
   2. **Hasta kartı:** Profil kartı (alerji ve aşı uyarıları), sahip bilgileri, yapay zeka "Hasta özeti", sekmeli tablo (Muayene geçmişi / Aşılar / Faturalar).
   3. **Randevu takvimi:** `SchedulerControl` haftalık görünüm, türlere göre renkli randevular, hekim filtresi.
   4. **Muayene:** Vital değer kutuları, şikayet, hekim notu (`MemoEdit`), **Önceki ziyaretler** kartları (tarih, şikayet, tanı, tedavi, sonuç, hekim, ücret), işlem/ilaç tablosu, toplam. Sağda koyu yapay zeka paneli: "Tıbbi kayıt" / "Sahibe mesaj" sekmeleri, uyarılar (alerji çakışması, **tekrarlayan şikayet**), "Onayla ve kayda ekle" butonu.
-- CRUD formları: Sahip, Hayvan, Veteriner, Hizmet, Aşı ekleme/düzenleme/silme. Hatalı girişte anlaşılır uyarı.
+- CRUD formları: Sahip, Hayvan, Veteriner, Hizmet ekleme/düzenleme/silme. Hatalı girişte anlaşılır uyarı.
 - Rapor: XtraReports ile muayene/fatura PDF çıktısı (isteğe bağlı ama hedefleniyor).
 
 ## 8. Yapay zeka
@@ -129,7 +128,6 @@ Prototip: https://claude.ai/artifact/953YNctFBiz4aPvpKcMcuw ("B — SEÇİLEN TA
 - Push etmeden önce kullanıcıya ne gönderileceğini söyle.
 - Commit'lerin birkaç güne yayılması gerekiyor (föy şartı). İş bitti diye kalan aşamaları aynı gün yığma; kullanıcıyla aşama aşama ilerle.
 - `.gitignore`'a ekle: `appsettings.Local.json`, `*.user`, `secrets.json`, LocalDB `.mdf/.ldf` dosyaları.
-- Git kullanıcı adı: Yusuf Aslan.
 
 ## 10. Yol haritası
 
