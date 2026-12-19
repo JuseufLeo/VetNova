@@ -9,7 +9,7 @@ public class HatirlatmaYapilandirmasi : IEntityTypeConfiguration<Hatirlatma>
     public void Configure(EntityTypeBuilder<Hatirlatma> b)
     {
         b.ToTable("Hatirlatmalar");
-        b.Property(x => x.Metin).HasMaxLength(2000).IsRequired();
+        b.Property(x => x.Metin).HasMaxLength(Hatirlatma.EnFazlaMetin).IsRequired();
         b.HasIndex(x => x.HazirlanmaTarihi);
 
         // Sahip 1–N Hatırlatma. Hatırlatma geçmişi olan sahip silinemez (iletişim kaydı korunur).

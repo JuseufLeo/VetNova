@@ -7,6 +7,8 @@ namespace VetNova.Entities;
 /// </summary>
 public class Hatirlatma : BaseEntity
 {
+    public const int EnFazlaMetin = 2000;
+
     private string _metin = string.Empty;
 
     public int SahipId { get; set; }
@@ -19,7 +21,13 @@ public class Hatirlatma : BaseEntity
     public string Metin
     {
         get => _metin;
-        set => _metin = Dogrula.Zorunlu(value, "Hatırlatma metni");
+        set
+        {
+            var metin = Dogrula.Zorunlu(value, "Hatırlatma metni");
+            if (metin.Length > EnFazlaMetin)
+                throw new GecersizVeriException("Hatırlatma metni", $"Hatırlatma metni en fazla {EnFazlaMetin} karakter olabilir.");
+            _metin = metin;
+        }
     }
 
     /// <summary>Metni yapay zeka mı hazırladı, yoksa yapay zeka çalışmadığı için hazır şablon mu kullanıldı?</summary>

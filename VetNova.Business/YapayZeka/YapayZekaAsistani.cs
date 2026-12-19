@@ -133,7 +133,7 @@ public class YapayZekaAsistani
 
     /// <summary>
     /// Aşısı yaklaşan veya geciken hayvanların sahiplerine, sahip başına tek bir kişisel hatırlatma mesajı hazırlar.
-    /// Hiçbir şey göndermez veya kaydetmez; kullanıcı metni onaylayınca AsiHatirlatmaServisi.HazirlandiOlarakKaydet çağrılır.
+    /// Hiçbir şey göndermez veya kaydetmez; kullanıcı metni onaylayınca AsiHatirlatmaServisi.Onayla çağrılır.
     /// Yapay zeka çalışmazsa mesaj hazır şablonla oluşturulur; bir kez hata alınınca kalan sahipler için
     /// beklemeden doğrudan şablona geçilir.
     /// </summary>
@@ -148,7 +148,7 @@ public class YapayZekaAsistani
         var taslaklar = new List<HatirlatmaTaslagi>();
         string? yapayZekaHatasi = null;
 
-        foreach (var (sahipId, kayitlar) in adaylar)
+        foreach (var kayitlar in adaylar.Values)
         {
             iptal.ThrowIfCancellationRequested();
 
@@ -167,22 +167,68 @@ public class YapayZekaAsistani
                 }
             }
 
-            var sahip = kayitlar[0].Hayvan.Sahip;
-            taslaklar.Add(new HatirlatmaTaslagi
-            {
-                SahipId = sahipId,
-                SahipAdi = sahip.AdSoyad,
-                Telefon = sahip.Telefon,
-                Eposta = sahip.Eposta,
-                AsiKayitlari = kayitlar,
-                GecikmisVar = kayitlar.Any(k => AsiDurumKurali.Hesapla(k, bugun) == AsiDurumu.Gecikti),
-                Metin = metin ?? HatirlatmaSablonu.Olustur(kayitlar, bugun),
-                YapayZekaIleHazirlandi = metin is not null,
-                Kaynak = kaynak,
-                SablonNedeni = metin is null ? yapayZekaHatasi : null,
-            });
+            taslaklar.Add(TaslakOlustur(kayitlar, bugun, metin, kaynak, yapayZekaHatasi));
             ilerleme?.Report((taslaklar.Count, adaylar.Count));
         }
         return taslaklar;
     }
+
+    /// <summary>
+    /// Aşılar ekranındaki "Hatırlatma hazırla": seçilen aşının sahibine tek mesaj yazar. Mesaj, sahibin bütün
+    /// hayvanlarının geciken ve yaklaşan aşılarını kapsar. Hiçbir şey kaydetmez; onaylanınca AsiHatirlatmaServisi.Onayla çağrılır.
+    /// Yapay zeka cevap vermezse hazır şablon döner. <paramref name="iptal"/> edilirse (başka satır seçildi) şablona geçilmez.
+    /// </summary>
+    public async Task<HatirlatmaTaslagi> HatirlatmaHazirlaAsync(int asiKaydiId, CancellationToken iptal = default)
+    {
+        var bugun = DateTime.Today;
+        var kayitlar = _hatirlatmalar.SecileninAdaylari(asiKaydiId, bugun);
+        var onceki = _hatirlatmalar.BuDonemdekiSonHatirlatma(kayitlar);
+
+        string? metin = null, kaynak = null, hataMesaji = null;
+        try
+        {
+            (metin, kaynak) = await _yapayZeka.KaynakliAsync((yz, t) => yz.AsiHatirlatmasiAsync(kayitlar, bugun, t), iptal)
+                .ConfigureAwait(false);
+        }
+        catch (IslemHatasiException hata)
+        {
+            hataMesaji = hata.Message;
+        }
+        iptal.ThrowIfCancellationRequested();
+        return TaslakOlustur(kayitlar, bugun, metin, kaynak, hataMesaji, asiKaydiId, onceki);
+    }
+
+    /// <summary>Yapay zekanın metninden (yoksa hazır şablondan) ekranda gösterilecek taslağı kurar.</summary>
+    private static HatirlatmaTaslagi TaslakOlustur(List<AsiKaydi> kayitlar, DateTime bugun, string? metin, string? kaynak,
+                                                   string? hataMesaji, int? secilenAsiKaydiId = null, DateTime? oncekiHazirlanma = null)
+    {
+        var sahip = kayitlar[0].Hayvan.Sahip;
+        return new HatirlatmaTaslagi
+        {
+            SecilenAsiKaydiId = secilenAsiKaydiId,
+            SahipId = sahip.Id,
+            SahipAdi = sahip.AdSoyad,
+            Telefon = sahip.Telefon,
+            Eposta = sahip.Eposta,
+            AsiKayitlari = kayitlar,
+            Kapsam = kayitlar
+                .GroupBy(k => k.HayvanId)
+                .Select(g => $"{g.First().Hayvan.Ad}: {string.Join(", ", g.Select(k => $"{k.Asi.Ad} ({KalanGunMetni(k, bugun)})"))}")
+                .ToList(),
+            OncekiHazirlanmaTarihi = oncekiHazirlanma,
+            GecikmisVar = kayitlar.Any(k => AsiDurumKurali.Hesapla(k, bugun) == AsiDurumu.Gecikti),
+            Metin = metin ?? HatirlatmaSablonu.Olustur(kayitlar, bugun),
+            YapayZekaIleHazirlandi = metin is not null,
+            Kaynak = kaynak,
+            SablonNedeni = metin is null ? hataMesaji : null,
+        };
+    }
+
+    private static string KalanGunMetni(AsiKaydi kayit, DateTime bugun) => AsiDurumKurali.KalanGun(kayit, bugun) switch
+    {
+        null => "tarih yok",
+        < 0 and var g => $"{-g} gün gecikti",
+        0 => "bugün",
+        var g => $"{g} gün kaldı",
+    };
 }

@@ -73,9 +73,62 @@ public class AsiHatirlatmaServisi : ServisTemeli
             return hatirlatma;
         });
 
-    /// <summary>Taslağı (hekim metni düzenlemiş olabilir) hazırlandı olarak kaydeder.</summary>
-    public Hatirlatma HazirlandiOlarakKaydet(HatirlatmaTaslagi taslak)
-        => HazirlandiOlarakKaydet(taslak.SahipId, taslak.AsiKayitlari.Select(k => k.Id).ToList(), taslak.Metin, taslak.YapayZekaIleHazirlandi);
+    /// <summary>
+    /// Kullanıcının onayladığı metni kaydeder. İlk onay yeni kayıt açar; metin değiştirilip yeniden onaylanırsa
+    /// aynı kayıt güncellenir. Metin değişmediyse (ör. düğmeye çift tıklama) hiçbir şey yazılmaz.
+    /// </summary>
+    public void Onayla(HatirlatmaTaslagi taslak)
+    {
+        lock (taslak) // Aynı anda gelen iki tıklama sırayla işlenir; ikincisi kaydın zaten onaylı olduğunu görür.
+        {
+            if (taslak.Onayli)
+                return;
+
+            var metin = taslak.Metin;
+            var kayit = taslak.KayitId is { } id
+                ? OnayliMetniGuncelle(id, metin, taslak.YapayZekaIleHazirlandi)
+                : HazirlandiOlarakKaydet(taslak.SahipId, taslak.AsiKayitlari.Select(k => k.Id).ToList(), metin, taslak.YapayZekaIleHazirlandi);
+
+            taslak.KayitId = kayit.Id;
+            taslak.OnayTarihi = kayit.HazirlanmaTarihi;
+            taslak.OnaylananMetin = HatirlatmaTaslagi.SatirSonlariniEsitle(metin);
+        }
+    }
+
+    private Hatirlatma OnayliMetniGuncelle(int hatirlatmaId, string metin, bool yapayZekaIleHazirlandi)
+        => Calistir(db =>
+        {
+            var kayit = db.Hatirlatmalar.Find(hatirlatmaId)
+                ?? throw new GecersizVeriException("Hatırlatma kaydı bulunamadı. Silinmiş olabilir; mesajı yeniden hazırlayın.");
+            kayit.Metin = metin;
+            kayit.YapayZekaIleHazirlandi = yapayZekaIleHazirlandi;
+            kayit.HazirlanmaTarihi = DateTime.Now;
+            db.SaveChanges();
+            return kayit;
+        });
+
+    /// <summary>
+    /// Seçilen aşının sahibine yazılacak mesajın kapsadığı kayıtlar: sahibin bütün hayvanlarının geciken ve yaklaşan
+    /// aşıları. Güncel aşılar girmez. Bu dönemde hatırlatılmış olanlar da dahildir; ekran bunu uyarıyla belirtir.
+    /// </summary>
+    public List<AsiKaydi> SecileninAdaylari(int asiKaydiId, DateTime? bugun = null)
+    {
+        var adaylar = SahipBazindaAdaylar(bugun: bugun, hatirlatilanlariDahilEt: true).Values
+            .FirstOrDefault(kayitlar => kayitlar.Any(k => k.Id == asiKaydiId));
+        if (adaylar is not null)
+            return adaylar;
+
+        throw Calistir(db => db.AsiKayitlari.Any(a => a.Id == asiKaydiId))
+            ? new GecersizVeriException("Bu aşı için hatırlatma gerekmiyor: zamanı henüz yaklaşmadı ya da yeni dozu yapılmış.")
+            : new GecersizVeriException("Aşı kaydı bulunamadı. Silinmiş olabilir; listeyi yenileyin.");
+    }
+
+    /// <summary>Verilen aşılardan biri için bu dönemde hazırlanmış en son hatırlatmanın tarihi (yoksa null).</summary>
+    public DateTime? BuDonemdekiSonHatirlatma(IReadOnlyCollection<AsiKaydi> kayitlar)
+    {
+        var sonlar = SonHatirlatmaTarihleri(kayitlar.Select(k => k.Id).ToList());
+        return kayitlar.Where(k => BuDonemdeHatirlatildi(k, sonlar, VarsayilanGun)).Max(k => (DateTime?)sonlar[k.Id]);
+    }
 
     /// <summary>Hayvanın hatırlatma geçmişi, yeniden eskiye (hasta kartı için).</summary>
     public List<Hatirlatma> HayvaninHatirlatmalari(int hayvanId)
