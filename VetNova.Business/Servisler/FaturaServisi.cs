@@ -97,6 +97,7 @@ public class FaturaServisi : BaseServis<Fatura>
         FaturaTarihAraligi.Son7Gun => bugun.Date.AddDays(-6),
         FaturaTarihAraligi.BuAy => new DateTime(bugun.Year, bugun.Month, 1),
         FaturaTarihAraligi.Son3Ay => bugun.Date.AddMonths(-3),
+        FaturaTarihAraligi.BuYil => new DateTime(bugun.Year, 1, 1),
         _ => null,
     };
 

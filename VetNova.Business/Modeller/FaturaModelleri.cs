@@ -18,6 +18,13 @@ public class FaturaListesiSatiri
     public string DurumAdi => Durum.GorunenAd();
 }
 
+/// <summary>Listedeki faturaların toplamı (Faturalar ekranının alt başlığı; İstatistikler ile aynı tutarı verir).</summary>
+public record FaturaListeToplami(int Sayi, decimal Toplam, decimal Odenen)
+{
+    public static FaturaListeToplami Hesapla(IReadOnlyCollection<FaturaListesiSatiri> satirlar)
+        => new(satirlar.Count, satirlar.Sum(s => s.Toplam), satirlar.Sum(s => s.Odenen));
+}
+
 /// <summary>Faturanın bir kalemi (işlem ya da ilaç), ekranda ve PDF'te gösterilmek üzere.</summary>
 public class FaturaKalemi
 {
@@ -73,4 +80,5 @@ public enum FaturaTarihAraligi
     Son7Gun,
     BuAy,
     Son3Ay,
+    BuYil,
 }

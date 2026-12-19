@@ -126,6 +126,7 @@ public class FaturaServisiTestleri : VeritabaniTestiTemeli
         Assert.Equal(new DateTime(2026, 12, 12), FaturaServisi.AralikBaslangici(FaturaTarihAraligi.Son7Gun, bugun));
         Assert.Equal(new DateTime(2026, 12, 1), FaturaServisi.AralikBaslangici(FaturaTarihAraligi.BuAy, bugun));
         Assert.Equal(new DateTime(2026, 9, 18), FaturaServisi.AralikBaslangici(FaturaTarihAraligi.Son3Ay, bugun));
+        Assert.Equal(new DateTime(2026, 1, 1), FaturaServisi.AralikBaslangici(FaturaTarihAraligi.BuYil, bugun));
     }
 
     [Fact]

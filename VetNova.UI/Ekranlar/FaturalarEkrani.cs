@@ -32,6 +32,7 @@ public class FaturalarEkrani : EkranTemeli
         ("Son 7 gün", FaturaTarihAraligi.Son7Gun),
         ("Bu ay", FaturaTarihAraligi.BuAy),
         ("Son 3 ay", FaturaTarihAraligi.Son3Ay),
+        ("Bu yıl", FaturaTarihAraligi.BuYil),
     };
 
     private static readonly (string Ad, FaturaDurumu? Deger)[] DurumSecenekleri =
@@ -147,7 +148,8 @@ public class FaturalarEkrani : EkranTemeli
         }
 
         bool suzuldu = !string.IsNullOrWhiteSpace(aranan) || aralik != FaturaTarihAraligi.Tumu || durum is not null;
-        _altBaslik.Text = suzuldu ? $"Filtreye uyan {liste.Count} fatura" : $"{liste.Count} fatura";
+        var toplam = FaturaListeToplami.Hesapla(liste);
+        _altBaslik.Text = $"{toplam.Sayi} fatura · toplam {Para(toplam.Toplam)} · ödenen {Para(toplam.Odenen)}";
         _bosMesaj.Text = suzuldu
             ? "Bu arama ve filtrelere uyan fatura bulunamadı."
             : "Henüz fatura yok. Faturalar Muayene ekranındaki \"Fatura kes\" ile oluşur.";
