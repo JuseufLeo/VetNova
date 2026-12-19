@@ -146,26 +146,36 @@ public class RandevuServisi : BaseServis<Randevu>
             CakismaKontrolu(db, randevu, veteriner);
     }
 
-    /// <summary>Aynı veterinerin aynı saatlerde başka bir randevusu (iptal edilmemiş) olamaz.</summary>
+    /// <summary>
+    /// Aynı saatlerde ne hekimin ne de hastanın (başka hekimde bile olsa) iptal edilmemiş başka bir randevusu olabilir.
+    /// </summary>
     private static void CakismaKontrolu(VetNovaDbContext db, Randevu randevu, Veteriner veteriner)
     {
-        // Önce aynı hekimin o günün çevresindeki randevularını çeker, çakışmayı C# tarafında hesaplar.
+        // Önce hekimin ve hastanın o günün çevresindeki randevularını çeker, çakışmayı C# tarafında hesaplar.
         var aralikBasi = randevu.Tarih.Date.AddDays(-1);
         var aralikSonu = randevu.Tarih.Date.AddDays(2);
 
-        var cakisan = db.Randevular.AsNoTracking()
+        var cakisanlar = db.Randevular.AsNoTracking()
             .Include(r => r.Hayvan)
-            .Where(r => r.VeterinerId == randevu.VeterinerId
+            .Include(r => r.Veteriner)
+            .Where(r => (r.VeterinerId == randevu.VeterinerId || r.HayvanId == randevu.HayvanId)
                      && r.Id != randevu.Id
                      && r.Durum != RandevuDurumu.Iptal
                      && r.Tarih >= aralikBasi && r.Tarih < aralikSonu)
             .ToList()
-            .FirstOrDefault(r => r.Tarih < randevu.BitisZamani && randevu.Tarih < r.BitisZamani);
+            .Where(r => r.Tarih < randevu.BitisZamani && randevu.Tarih < r.BitisZamani)
+            .OrderBy(r => r.Tarih)
+            .ToList();
 
-        if (cakisan is not null)
+        if (cakisanlar.FirstOrDefault(r => r.HayvanId == randevu.HayvanId) is { } hastanin)
             throw new GecersizVeriException("Tarih",
-                $"{veteriner.GosterimAdi()} {cakisan.Tarih:HH:mm}–{cakisan.BitisZamani:HH:mm} arasında " +
-                $"başka bir randevuda ({cakisan.Hayvan.Ad}). Lütfen başka bir saat seçin.");
+                $"{hastanin.Hayvan.Ad} için {hastanin.Tarih:HH:mm}–{hastanin.BitisZamani:HH:mm} arasında zaten bir randevu var " +
+                $"({hastanin.Veteriner.GosterimAdi()}). Lütfen başka bir saat seçin.");
+
+        if (cakisanlar.FirstOrDefault() is { } hekimin)
+            throw new GecersizVeriException("Tarih",
+                $"{veteriner.GosterimAdi()} {hekimin.Tarih:HH:mm}–{hekimin.BitisZamani:HH:mm} arasında " +
+                $"başka bir randevuda ({hekimin.Hayvan.Ad}). Lütfen başka bir saat seçin.");
     }
 
     protected override void SilmedenOnceKontrol(VetNovaDbContext db, Randevu randevu)

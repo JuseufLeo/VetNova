@@ -181,6 +181,7 @@ public class SunumGunuVerisiTestleri(SunumVeritabani vt) : IClassFixture<SunumVe
             var pano = new OzetServisi(fabrika).PanoyuGetir(bugun);
             Assert.Equal((5, 8), (pano.AsisiGecikmisSayisi, pano.AsisiYaklasanSayisi));
             FaturaSirasiniKontrolEt(fabrika, bugun);
+            TarihleriKontrolEt(fabrika);
         });
     }
 
@@ -229,7 +230,7 @@ public class SunumGunuVerisiTestleri(SunumVeritabani vt) : IClassFixture<SunumVe
             .ToList().Select(m => m.ToString()!).Order(StringComparer.Ordinal).ToList();
     }
 
-    /// <summary>Doğum ≤ kayıt ≤ ilk muayene; bir hekimin ne muayeneleri ne de randevuları çakışır.</summary>
+    /// <summary>Doğum ≤ kayıt ≤ ilk muayene; bir hekimin muayeneleri, bir hekimin ve bir hastanın randevuları çakışmaz.</summary>
     private static void TarihleriKontrolEt(Func<VetNovaDbContext> fabrika)
     {
         using var db = fabrika();
@@ -245,9 +246,11 @@ public class SunumGunuVerisiTestleri(SunumVeritabani vt) : IClassFixture<SunumVe
             var saatler = hekim.Select(m => m.Tarih).Order().ToList();
             Assert.All(saatler.Zip(saatler.Skip(1)), c => Assert.True((c.Second - c.First).TotalMinutes >= 15, $"Muayeneler: {c.First} / {c.Second}"));
         }
-        foreach (var hekim in db.Randevular.Where(r => r.Durum != RandevuDurumu.Iptal).ToList().GroupBy(r => r.VeterinerId))
+        var gecerliRandevular = db.Randevular.Where(r => r.Durum != RandevuDurumu.Iptal).ToList();
+        var gruplar = gecerliRandevular.GroupBy(r => r.VeterinerId).Concat(gecerliRandevular.GroupBy(r => r.HayvanId));
+        foreach (var grup in gruplar)
         {
-            var sirali = hekim.OrderBy(r => r.Tarih).ToList();
+            var sirali = grup.OrderBy(r => r.Tarih).ToList();
             Assert.All(sirali.Zip(sirali.Skip(1)), c => Assert.True(c.First.BitisZamani <= c.Second.Tarih, $"Randevular: {c.First.Tarih} / {c.Second.Tarih}"));
         }
     }

@@ -48,6 +48,42 @@ public class RandevuServisiTestleri : VeritabaniTestiTemeli
     }
 
     [Fact]
+    public void Ayni_hastaya_cakisan_randevu_baska_hekimde_de_verilemez()
+    {
+        RandevuVer("Duman", DrAhmet, GunSonra(60, 10), sure: 45);
+
+        var hata = Assert.Throws<GecersizVeriException>(() => RandevuVer("Duman", DrElif, GunSonra(60, 10, 30)));
+
+        Assert.Equal("Tarih", hata.AlanAdi);
+        Assert.Contains("Duman için 10:00–10:45", hata.Message);
+        Assert.Contains("Dr. Ahmet Kaya", hata.Message);
+        Assert.True(RandevuVer("Duman", DrElif, GunSonra(60, 10, 45)).Id > 0); // Biri bitince başlayan çakışma değildir
+    }
+
+    [Fact]
+    public void Hastanin_iptal_edilen_randevusu_cakisma_sayilmaz()
+    {
+        var ilk = RandevuVer("Duman", DrAhmet, GunSonra(61, 10));
+        _randevular.IptalEt(ilk.Id);
+
+        Assert.True(RandevuVer("Duman", DrElif, GunSonra(61, 10)).Id > 0);
+    }
+
+    [Fact]
+    public void Randevu_hastanin_baska_hekimdeki_randevusunun_ustune_tasinamaz()
+    {
+        // Takvimde sürükle-bırak da Tasi metodunu kullanır.
+        RandevuVer("Duman", DrAhmet, GunSonra(62, 10));
+        var ikinci = RandevuVer("Duman", DrElif, GunSonra(62, 14));
+
+        var hata = Assert.Throws<GecersizVeriException>(() => _randevular.Tasi(ikinci.Id, GunSonra(62, 10, 15), 30));
+
+        Assert.Contains("Duman için", hata.Message);
+        Assert.Equal(GunSonra(62, 14), _randevular.Getir(ikinci.Id).Tarih);
+        _randevular.Tasi(ikinci.Id, GunSonra(62, 14, 15), 30); // Kendi eski saatiyle çakışması sayılmaz
+    }
+
+    [Fact]
     public void Iptal_edilen_randevunun_saati_tekrar_kullanilabilir()
     {
         var ilk = RandevuVer("Duman", DrAhmet, GunSonra(43, 10));

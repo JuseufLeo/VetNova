@@ -44,7 +44,9 @@ public static partial class OrnekVeriYukleyici
                 if (mevcutlar.Concat(sonuc).Any(r => Cakisir(r, saat)))
                     continue;
 
-                var hayvan = havuz[(sira * 7 + g) % havuz.Count];
+                // Aynı hastaya aynı gün ikinci randevu verilmez (RandevuServisi'ndeki çakışma kuralına da uyar).
+                var aday = Enumerable.Range(0, havuz.Count).Select(k => havuz[(sira * 7 + g + k) % havuz.Count]);
+                var hayvan = aday.First(h => !mevcutlar.Concat(sonuc).Any(r => r.Hayvan == h && r.Tarih.Date == gun));
                 sonuc.Add(GelecekRandevu(hayvan, drAhmet, drElif, saat, sira));
                 sira++;
                 i++;
