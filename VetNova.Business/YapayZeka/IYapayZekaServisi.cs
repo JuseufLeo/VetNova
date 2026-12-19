@@ -15,6 +15,9 @@ public interface IYapayZekaServisi
     /// <summary>Ekranda cevabın yanında görünen kısa kaynak adı (ör. "Yerel yapay zeka", "Gemini").</summary>
     string KaynakEtiketi { get; }
 
+    /// <summary>Sağlayıcı bu bilgisayarda mı çalışıyor? Kişi adı içerebilecek arama cümleleri yalnızca böylesine gönderilir.</summary>
+    bool BuBilgisayarda { get; }
+
     /// <summary>
     /// Uygulama açılırken arka planda çağrılır: yerel modeli belleğe önceden yükler ("ısıtma"),
     /// böylece hekimin ilk isteği beklemez. Bulut sağlayıcılarda bir şey yapmaz. Hata fırlatmaz.
@@ -38,4 +41,10 @@ public interface IYapayZekaServisi
     /// Yapay zekaya yalnızca hayvan ve aşı bilgileri gider; selamlama (sahibin adı) ve imza bilgisayarda eklenir.
     /// </summary>
     Task<string> AsiHatirlatmasiAsync(IReadOnlyList<AsiKaydi> kayitlar, DateTime bugun, CancellationToken iptal = default);
+
+    /// <summary>
+    /// Arama cümlesini sınırlı ölçütlere çevirir (SQL yazmaz). Cümledeki ad ve numaralar önceden çıkarılmıştır.
+    /// Sonuç ham öneridir; AramaDogrulayici'dan geçmeden kullanılmaz.
+    /// </summary>
+    Task<AramaOnerisi> AramaSuzgeciAsync(AramaCumlesi cumle, CancellationToken iptal = default);
 }

@@ -72,6 +72,36 @@ internal static class CevapCozucu
         }
     }
 
+    /// <summary>Arama ölçütlerini okur. Eksik alan boş sayılır; tek değer yerine liste (ya da tersi) gelebilir.</summary>
+    public static AramaOnerisi AramaCevabi(string cevap, string saglayici)
+    {
+        var metin = TemizMetin(cevap);
+        int bas = metin.IndexOf('{');
+        int son = metin.LastIndexOf('}');
+        if (bas < 0 || son <= bas)
+            throw Okunamadi(saglayici);
+        try
+        {
+            using var belge = JsonDocument.Parse(metin[bas..(son + 1)]);
+            List<string> Degerler(params string[] adlar)
+                => Alan(belge.RootElement, adlar) is { ValueKind: not (JsonValueKind.Null or JsonValueKind.False) } d
+                    ? Liste(d).Where(x => x.ToLowerInvariant() is not ("null" or "yok")).ToList() : [];
+
+            return new AramaOnerisi
+            {
+                Turler = Degerler("turler", "tur", "türler", "tür"),
+                Sikayetler = Degerler("sikayetler", "sikayet", "şikayetler", "şikayet"),
+                Tarih = Degerler("tarih").FirstOrDefault(),
+                Asi = Degerler("asi", "aşı"),
+                Odeme = Degerler("odeme", "ödeme").FirstOrDefault(),
+            };
+        }
+        catch (JsonException hata)
+        {
+            throw Okunamadi(saglayici, hata);
+        }
+    }
+
     /// <summary>Alanı büyük/küçük harf farkı gözetmeden ve birkaç olası yazımla arar.</summary>
     private static JsonElement? Alan(JsonElement nesne, params string[] adlar)
     {

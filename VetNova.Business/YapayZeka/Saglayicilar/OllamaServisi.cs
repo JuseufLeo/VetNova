@@ -17,19 +17,23 @@ public class OllamaServisi : YapayZekaServisiTemeli
     private readonly string _model;
     private readonly string _adres;
 
-    public OllamaServisi(string adres, string model, TimeSpan zamanAsimi)
+    /// <param name="baglanti">Testler giden isteği görmek için sahte bağlantı verir; verilmezse gerçek HTTP kullanılır.</param>
+    public OllamaServisi(string adres, string model, TimeSpan zamanAsimi, HttpMessageHandler? baglanti = null)
     {
         if (string.IsNullOrWhiteSpace(model))
             throw new IslemHatasiException("Ollama modeli seçilmemiş. appsettings.Local.json içindeki \"OllamaModeli\" alanını doldurun.");
 
         _model = model.Trim();
         _adres = string.IsNullOrWhiteSpace(adres) ? "http://localhost:11434" : adres.Trim();
-        _http = new HttpClient { BaseAddress = new Uri(_adres), Timeout = zamanAsimi };
+        _http = new HttpClient(baglanti ?? new HttpClientHandler()) { BaseAddress = new Uri(_adres), Timeout = zamanAsimi };
     }
 
     public override string SaglayiciAdi => $"Ollama ({_model})";
 
     public override string KaynakEtiketi => "Yerel yapay zeka";
+
+    /// <summary>Ayarlarda başka bir bilgisayarın adresi yazıyorsa yerel sayılmaz.</summary>
+    public override bool BuBilgisayarda => _http.BaseAddress!.IsLoopback;
 
     protected override string UlasilamadiMesaji =>
         $"Ollama'ya ulaşılamadı ({_adres}). Ollama uygulamasının açık olduğundan emin olun.";

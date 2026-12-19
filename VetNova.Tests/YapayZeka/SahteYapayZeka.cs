@@ -19,6 +19,7 @@ internal class SahteYapayZeka : YapayZekaServisiTemeli
     public string SonKullaniciMesaji { get; private set; } = string.Empty;
 
     public override string SaglayiciAdi => "Sahte";
+    public override bool BuBilgisayarda => true;
     protected override string UlasilamadiMesaji => "Sahte sağlayıcıya ulaşılamadı.";
 
     protected override Task<string> TamamlaAsync(string sistemMesaji, string kullaniciMesaji, bool jsonIste, CancellationToken iptal)

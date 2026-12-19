@@ -50,6 +50,7 @@ public sealed class YedekliYapayZekaServisi : IYapayZekaServisi
 
     public string SaglayiciAdi => _asil.SaglayiciAdi;
     public string KaynakEtiketi => _asil.KaynakEtiketi;
+    public bool BuBilgisayarda => _asil.BuBilgisayarda;
 
     /// <summary>Kullanıcının en kötü durumda bekleyeceği süre (ekranda "en fazla ... sn" yazısı için).</summary>
     public TimeSpan EnFazlaBekleme => _yedek is null ? _asilSure : _asilSure + _yedekSure;
@@ -79,15 +80,24 @@ public sealed class YedekliYapayZekaServisi : IYapayZekaServisi
     public async Task<string> AsiHatirlatmasiAsync(IReadOnlyList<AsiKaydi> kayitlar, DateTime bugun, CancellationToken iptal = default)
         => (await KaynakliAsync((yz, t) => yz.AsiHatirlatmasiAsync(kayitlar, bugun, t), iptal).ConfigureAwait(false)).Sonuc;
 
+    public async Task<AramaOnerisi> AramaSuzgeciAsync(AramaCumlesi cumle, CancellationToken iptal = default)
+        => (await AramaSuzgeciKaynakliAsync(cumle, iptal).ConfigureAwait(false)).Sonuc;
+
+    /// <summary>Arama cümlesi internete gidemiyorsa Gemini yedeği hiç denenmez.</summary>
+    public Task<(AramaOnerisi Sonuc, string Kaynak)> AramaSuzgeciKaynakliAsync(AramaCumlesi cumle, CancellationToken iptal = default)
+        => KaynakliAsync((yz, t) => yz.AramaSuzgeciAsync(cumle, t), iptal, yedekKullan: cumle.InterneteGidebilir);
+
     /// <summary>
     /// İsteği yedek kuralıyla çalıştırır ve cevabı kimin verdiğini de döndürür
     /// ("Yerel yapay zeka" ya da "Gemini (yedek)").
     /// </summary>
+    /// <param name="yedekKullan">false: bu istek yedeğe gönderilmez (gizlilik); asıl sağlayıcı atlanıyor olsa da denenir.</param>
     public async Task<(T Sonuc, string Kaynak)> KaynakliAsync<T>(Func<IYapayZekaServisi, CancellationToken, Task<T>> istek,
-                                                               CancellationToken iptal = default)
+                                                               CancellationToken iptal = default, bool yedekKullan = true)
     {
+        var yedek = yedekKullan ? _yedek : null;
         string asilNedeni;
-        if (_yedek is not null && _durum.AsilAtlaniyor)
+        if (yedek is not null && _durum.AsilAtlaniyor)
         {
             asilNedeni = $"{_asil.KaynakEtiketi} az önce cevap veremediği için bir süre kullanılmıyor.";
         }
@@ -99,7 +109,7 @@ public sealed class YedekliYapayZekaServisi : IYapayZekaServisi
             }
             catch (IslemHatasiException hata) when (!iptal.IsCancellationRequested)
             {
-                if (_yedek is null)
+                if (yedek is null)
                     throw;
                 asilNedeni = hata.Message;
             }
@@ -109,7 +119,7 @@ public sealed class YedekliYapayZekaServisi : IYapayZekaServisi
         sinir.CancelAfter(_yedekSure);
         try
         {
-            return (await istek(_yedek!, sinir.Token).ConfigureAwait(false), $"{_yedek!.KaynakEtiketi} (yedek)");
+            return (await istek(yedek!, sinir.Token).ConfigureAwait(false), $"{yedek!.KaynakEtiketi} (yedek)");
         }
         catch (OperationCanceledException) when (iptal.IsCancellationRequested)
         {
@@ -120,7 +130,7 @@ public sealed class YedekliYapayZekaServisi : IYapayZekaServisi
             var yedekNedeni = hata is IslemHatasiException
                 ? hata.Message
                 : $"{_yedekSure.TotalSeconds:0} saniye içinde cevap vermedi.";
-            throw new IslemHatasiException($"{asilNedeni} {_yedek!.KaynakEtiketi} yedeği de kullanılamadı: {yedekNedeni}", hata);
+            throw new IslemHatasiException($"{asilNedeni} {yedek!.KaynakEtiketi} yedeği de kullanılamadı: {yedekNedeni}", hata);
         }
     }
 

@@ -15,6 +15,9 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
     /// <summary>Cevabın yanında ekranda görünen kısa kaynak adı. Varsayılan: sağlayıcı adı.</summary>
     public virtual string KaynakEtiketi => SaglayiciAdi;
 
+    /// <summary>Varsayılan: hayır (güvenli taraf). Yerel sağlayıcı ezer.</summary>
+    public virtual bool BuBilgisayarda => false;
+
     /// <summary>Varsayılan: hazırlık gerekmez (bulut sağlayıcılar). Yerel sağlayıcılar modeli belleğe yüklemek için ezer.</summary>
     public virtual Task HazirlaAsync(CancellationToken iptal = default) => Task.CompletedTask;
 
@@ -94,6 +97,17 @@ public abstract class YapayZekaServisiTemeli : IYapayZekaServisi
 
         var govde = MesajBicimleyici.ParazitIfadesiniDuzelt(CevapCozucu.DuzMetin(cevap));
         return MesajBicimleyici.Tamamla(govde, kayitlar[0].Hayvan.Sahip?.AdSoyad, MesajBicimleyici.KlinikImzasi);
+    }
+
+    public async Task<AramaOnerisi> AramaSuzgeciAsync(AramaCumlesi cumle, CancellationToken iptal = default)
+    {
+        // Son kontrol burada: yedek ya da ayar değişse bile tanınmayan kelime içeren cümle internete çıkamaz.
+        if (!BuBilgisayarda && !cumle.InterneteGidebilir)
+            throw new IslemHatasiException($"Cümlede tanınmayan bir kelime olduğu için {KaynakEtiketi} kullanılmadı.");
+
+        var cevap = await GuvenliTamamlaAsync(IstemSablonlari.AramaSistemMesaji, cumle.GidecekMetin,
+            jsonIste: true, KisiselBilgiMaskesi.Bos, iptal).ConfigureAwait(false);
+        return CevapCozucu.AramaCevabi(cevap, SaglayiciAdi);
     }
 
     /// <summary>

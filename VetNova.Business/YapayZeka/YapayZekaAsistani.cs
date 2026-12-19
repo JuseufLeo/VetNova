@@ -18,6 +18,7 @@ public class YapayZekaAsistani
     private readonly OzetServisi _ozet;
     private readonly AsiHatirlatmaServisi _hatirlatmalar;
     private readonly GunOzetiOnbellegi _gunOzetiOnbellegi;
+    private readonly AramaServisi _arama;
 
     /// <param name="yapayZeka">
     /// Verilmezse ayar dosyasındaki sağlayıcı yedeğiyle kullanılır (Ollama → Gemini). Yedeksiz bir sağlayıcı verilirse
@@ -38,6 +39,7 @@ public class YapayZekaAsistani
         _ozet = new OzetServisi(contextFabrikasi);
         _hatirlatmalar = new AsiHatirlatmaServisi(contextFabrikasi);
         _gunOzetiOnbellegi = gunOzetiOnbellegi ?? new GunOzetiOnbellegi();
+        _arama = new AramaServisi(contextFabrikasi);
     }
 
     public string SaglayiciAdi => _yapayZeka.SaglayiciAdi;
@@ -196,6 +198,74 @@ public class YapayZekaAsistani
         }
         iptal.ThrowIfCancellationRequested();
         return TaslakOlustur(kayitlar, bugun, metin, kaynak, hataMesaji, asiKaydiId, onceki);
+    }
+
+    /// <summary>
+    /// Doğal dille hasta arama: "geçen ay kusma şikayetiyle gelen kediler". Adlar ve numaralar bu bilgisayarda ayrılır,
+    /// yapay zeka kalan cümleyi ölçütlere çevirir, ölçütler doğrulanır ve sorguyu AramaServisi yapar. Hiçbir şey kaydedilmez.
+    /// Etiket kaldırılınca bu metot değil, doğrudan AramaServisi.Ara çağrılır. <paramref name="iptal"/> yeni arama başlayınca edilir.
+    /// </summary>
+    /// <param name="bugun">Testler "bugün"ü sabitleyebilsin diye; verilmezse gerçek bugün.</param>
+    public async Task<AkilliAramaSonucu> AkilliAraAsync(string cumle, CancellationToken iptal = default, DateTime? bugun = null)
+    {
+        var gun = (bugun ?? DateTime.Today).Date;
+        var (sahipler, hastalar) = _arama.KayitliAdlar();
+        var ayiklanan = AramaCumlesi.Ayikla(cumle, sahipler, hastalar);
+        iptal.ThrowIfCancellationRequested();
+
+        var oneri = new AramaOnerisi();
+        string? kaynak = null;
+        if (ayiklanan.SorulacakVar) // "Zeynep Arslan'ın hayvanları": sorulacak bir şey kalmadı, beklemeye gerek yok
+        {
+            try
+            {
+                (oneri, kaynak) = await _yapayZeka.AramaSuzgeciKaynakliAsync(ayiklanan, iptal).ConfigureAwait(false);
+            }
+            catch (IslemHatasiException hata)
+            {
+                iptal.ThrowIfCancellationRequested();
+                return KelimelerleAra(ayiklanan, hata.Message);
+            }
+        }
+        iptal.ThrowIfCancellationRequested();
+
+        var (suzgec, anlasilmayanlar) = AramaDogrulayici.Dogrula(oneri, ayiklanan, gun, _arama.KayitlardaGeciyor);
+        var satirlar = _arama.Ara(suzgec, gun);
+        iptal.ThrowIfCancellationRequested();
+        return new AkilliAramaSonucu
+        {
+            Durum = suzgec.Bos ? AramaDurumu.Anlasilmadi : AramaDurumu.Anlasildi,
+            Suzgec = suzgec,
+            Satirlar = satirlar,
+            Anlasilmayanlar = anlasilmayanlar,
+            Kaynak = kaynak,
+        };
+    }
+
+    /// <summary>Yapay zeka cevap vermedi: cümlenin anlamlı kelimeleriyle normal arama. Tarih, aşı ve ödeme burada aranamaz.</summary>
+    private AkilliAramaSonucu KelimelerleAra(AramaCumlesi cumle, string neden)
+    {
+        var atlanan = new List<string>();
+        bool Aranabilir(string k) => !AramaSozlugu.OdemeKonusuVar([k]) && !AramaSozlugu.AsiIpucuVar([k]) && !AramaSozlugu.AsiKonusuVar([k]);
+        if (TarihIfadesiKurali.CumledenBul(string.Join(" ", cumle.Kelimeler)) is not null)
+            atlanan.Add("tarih");
+        if (AramaSozlugu.OdemeKonusuVar(cumle.Kelimeler))
+            atlanan.Add("ödeme durumu");
+        if (AramaSozlugu.AsiKonusuVar(cumle.Kelimeler))
+            atlanan.Add("aşı durumu");
+
+        var kelimeler = AramaSozlugu.KarsilanmayanOlumsuzlukVar(cumle.Kelimeler)
+            ? [] // "Kusmayan" kelimesini aramak kusanları getirirdi
+            : cumle.Kelimeler.Where(k => !AramaSozlugu.IcerikDegil(k) && Aranabilir(k)).Distinct().ToList();
+        bool aranacakVar = kelimeler.Count > 0 || !cumle.Kisiler.Bos;
+        return new AkilliAramaSonucu
+        {
+            Durum = aranacakVar ? AramaDurumu.KelimeAramasi : AramaDurumu.Anlasilmadi,
+            Suzgec = cumle.Kisiler,
+            Satirlar = aranacakVar ? _arama.KelimeAra(kelimeler, cumle.Kisiler) : [],
+            Anlasilmayanlar = atlanan,
+            Aciklama = $"Yapay zeka cevap vermedi, normal kelime araması yapıldı. {neden}",
+        };
     }
 
     /// <summary>Yapay zekanın metninden (yoksa hazır şablondan) ekranda gösterilecek taslağı kurar.</summary>
