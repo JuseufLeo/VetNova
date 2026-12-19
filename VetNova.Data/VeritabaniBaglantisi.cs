@@ -43,7 +43,7 @@ public static class VeritabaniBaglantisi
     /// <summary>
     /// Bağlantı dizesindeki veritabanı dosya yolunu (AttachDbFilename) gerçek yola çevirir.
     /// SQL Server "%USERPROFILE%" gibi ortam değişkenlerini kendisi çözmez; bu yüzden yol burada,
-    /// kodda açılır (ör. C:\Users\ASUS\VetNovaDb.mdf) ve klasör yoksa oluşturulur.
+    /// kodda açılır (ör. C:\Users\KullaniciAdi\VetNovaDb.mdf) ve klasör yoksa oluşturulur.
     /// </summary>
     /// <remarks>
     /// Neden dosya yolu: LocalDB'nin "hangi veritabanları var" listesi kullanıcı ortamına göre farklı olabilir

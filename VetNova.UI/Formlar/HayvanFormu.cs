@@ -166,13 +166,5 @@ public class HayvanFormu : KayitFormu
         _sahip.EditValue = form.KaydedilenId;
     }
 
-    /// <summary>Son eklenen iki alanı aynı satıra koyar (form kısa kalsın, küçük ekranlara sığsın).</summary>
-    private void YanYana(BaseEdit sol, BaseEdit sag)
-    {
-        var solOge = Yerlesim.GetItemByControl(sol);
-        var sagOge = Yerlesim.GetItemByControl(sag);
-        sagOge.Move(solOge, DevExpress.XtraLayout.Utils.InsertType.Right);
-    }
-
     private sealed record SahipSecenegi(int Id, string Gosterim);
 }
