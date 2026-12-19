@@ -55,7 +55,7 @@ public static partial class OrnekVeriYukleyici
         new(0, "Tuna Bilgin", "0555 000 31 01", "Kurabiye", HayvanTuru.Kopek, "Melez", Cinsiyet.Erkek, 210, 11.4m, 0),
         new(2, "Melis Çetin", "0555 000 31 02", "Latte", HayvanTuru.Kedi, "Scottish Fold", Cinsiyet.Disi, 400, 3.6m, 1),
         new(4, "Arda Güler", "0555 000 31 03", "Pırtık", HayvanTuru.Kedi, "Tekir", Cinsiyet.Erkek, 150, 2.4m, 4),
-        new(5, "Sevgi Ateş", "0555 000 31 04", "Bambam", HayvanTuru.Kopek, "Cocker Spaniel", Cinsiyet.Erkek, 900, 12.8m, 1, OksurukVakasi),
+        new(5, "Sevgi Aktaş", "0555 000 31 04", "Bambam", HayvanTuru.Kopek, "Cocker Spaniel", Cinsiyet.Erkek, 900, 12.8m, 1, OksurukVakasi),
         new(7, "Koray Deniz", "0555 000 31 05", "Melodi", HayvanTuru.Kus, "Kanarya", Cinsiyet.Bilinmiyor, 300, 0.03m, 1),
         new(9, "Esra Toprak", "0555 000 31 06", "Mırnav", HayvanTuru.Kedi, "Melez", Cinsiyet.Disi, 700, 3.9m, 0),
         new(11, "Yiğit Sarı", "0555 000 31 07", "Çorap", HayvanTuru.Kopek, "Terrier", Cinsiyet.Disi, 500, 7.9m, 4),

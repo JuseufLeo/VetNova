@@ -44,7 +44,10 @@ public sealed class KisiselBilgiMaskesi
             Ekle(sahip.Eposta, EpostaYeri);
             Ekle(sahip.AdSoyad, AdYeri);
             foreach (var parca in AdParcalari(sahip.AdSoyad))
+            {
                 Ekle(parca, AdYeri);
+                EkliAdiEkle(parca);
+            }
             RakamDizisiEkle(sahip.Telefon, TelefonYeri, sonHane: 10);
         }
         foreach (var hayvan in hayvanlar.OfType<Hayvan>().Distinct())
@@ -73,6 +76,19 @@ public sealed class KisiselBilgiMaskesi
         // Kelimeler arasında bir ya da daha fazla boşluk olabilir; adın başı ve sonu kelime sınırında olmalı.
         var desen = $@"(?<![\p{{L}}\p{{N}}]){string.Join(@"\s+", parcalar)}(?![\p{{L}}\p{{N}}])";
         _kurallar.Add((new Regex(desen, Secenekler), yer));
+    }
+
+    /// <summary>
+    /// Adın kesmesiz ekli hali: "Zeynebin", "Ahmede", "Yıldızdan". Kısa adlar ("Can" → "canı") ve günlük kelime olan
+    /// soyadları ("Ateş" → "ateşi") tıbbi metni bozmasın diye yalnızca eksiz maskelenir.
+    /// </summary>
+    private void EkliAdiEkle(string parca)
+    {
+        if (parca.Length < 4 || AramaSozlugu.Biliniyor(TurkceMetin.Kucult(parca)))
+            return;
+        var sonHarf = char.ToLower(parca[^1], Turkce) switch { 'p' => "[pPbB]", 'ç' => "[çÇcC]", 't' => "[tTdD]", 'k' => "[kKğĞ]", _ => HarfDeseni(parca[^1..]) };
+        const string ek = "(?:l[ae]r)?(?:n?[ıiuü]n|[yn]?[ıiuü]|[yn]?[ae]|[dt][ae]n?|y?l[ae])";
+        _kurallar.Add((new Regex($@"(?<![\p{{L}}\p{{N}}]){HarfDeseni(parca[..^1])}{sonHarf}{ek}(?![\p{{L}}\p{{N}}])", Secenekler), AdYeri));
     }
 
     /// <summary>Telefon/mikroçip: rakamlar arasında boşluk, tire, parantez olabilir ("0555 000 20 01" = "05550002001").</summary>
