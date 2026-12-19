@@ -265,6 +265,21 @@ public partial class AsilarEkrani
             _panel.RowStyles[satir].Height = yukseklik;
     }
 
+    /// <summary>
+    /// Kaydırma çubuğu yalnızca metin kutuya sığmayınca görünür. DevExpress'in AutoHideScrollBars ayarı kullanılmadı:
+    /// metin kodla yüklenince (yapay zekanın mesajı gelince) uzun metinde bile çubuğu göstermiyor.
+    /// </summary>
+    private void KaydirmaCubugunuAyarla()
+    {
+        const int kenar = 4; // Yazı ile kutunun kenarı arasındaki boşluk
+        var alan = new Size(Math.Max(1, _metin.ClientSize.Width - 2 * kenar), int.MaxValue);
+        int yukseklik = TextRenderer.MeasureText(_metin.Text + " ", _metin.Properties.Appearance.Font, alan,
+            TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPadding).Height;
+        var cubuk = yukseklik > _metin.ClientSize.Height - kenar ? ScrollBars.Vertical : ScrollBars.None;
+        if (_metin.Properties.ScrollBars != cubuk)
+            _metin.Properties.ScrollBars = cubuk;
+    }
+
     /// <summary>Özel renkli düğme kapalıyken de renkli kaldığı için kapalı hali elle soluklaştırılır.</summary>
     private static void DugmeyiAyarla(SimpleButton dugme, bool acik, Color zemin, Color yazi)
     {
@@ -337,8 +352,9 @@ public partial class AsilarEkrani
             gorunum.Options.UseBackColor = gorunum.Options.UseForeColor = gorunum.Options.UseFont = true;
         }
         _metin.Properties.NullValuePromptShowForEmptyValue = true;
-        _metin.Properties.ScrollBars = ScrollBars.Vertical;
-        _metin.EditValueChanged += (_, _) => MetinDegisti();
+        _metin.Properties.ScrollBars = ScrollBars.None; // KaydirmaCubugunuAyarla gerekince açar
+        _metin.EditValueChanged += (_, _) => { KaydirmaCubugunuAyarla(); MetinDegisti(); };
+        _metin.SizeChanged += (_, _) => KaydirmaCubugunuAyarla();
         Satir(_metin, SizeType.Percent, 100);
 
         var altYazi = new Panel { BackColor = Tema.Lacivert, Padding = new Padding(0, 4, 0, 0) };
