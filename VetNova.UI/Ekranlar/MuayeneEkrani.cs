@@ -227,7 +227,7 @@ public class MuayeneEkrani : EkranTemeli
 
             _hizmetSecimi.Properties.DataSource = hizmetler
                 .OrderBy(x => x is Ilac).ThenBy(x => x.Ad, StringComparer.Create(Turkce, false))
-                .Select(x => new Secenek(x.Id, x.Ad, x is Ilac ? "İlaç" : "İşlem", $"{x.BirimFiyat.ToString("N0", Turkce)} ₺"))
+                .Select(x => new Secenek(x.Id, x.Ad, x is Ilac ? "İlaç" : "İşlem", Para(x.BirimFiyat)))
                 .ToList();
 
             ZiyaretKartlariniDoldur();
@@ -289,9 +289,9 @@ public class MuayeneEkrani : EkranTemeli
         var m = _muayene!;
         _kalemTablosu.DataSource = m.Kalemler
             .Select(k => new KalemSatiri(k.Id, k.Hizmet?.Ad ?? "?", string.IsNullOrWhiteSpace(k.Doz) ? "—" : k.Doz!, k.Adet,
-                                         $"{k.Fiyat.ToString("N0", Turkce)} ₺"))
+                                         Para(k.Fiyat)))
             .ToList();
-        _toplam.Text = $"{m.ToplamTutar().ToString("N0", Turkce)} ₺";
+        _toplam.Text = Para(m.ToplamTutar());
 
         // Fatura kesildiyse düğme "Faturaya git" olur: ödeme ve PDF için Faturalar ekranına tek tıkla geçilir.
         bool faturaVar = m.Fatura is not null;

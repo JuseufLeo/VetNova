@@ -91,9 +91,9 @@ public abstract class KayitFormu : XtraForm
     }
 
     /// <summary>Açıklama satırı (ör. "* zorunlu alan").</summary>
-    protected void NotEkle(string metin)
+    protected void NotEkle(string metin, Color? renk = null)
     {
-        var etiket = Etiket(metin, 8.5f, FontStyle.Regular, Tema.GriMetin);
+        var etiket = Etiket(metin, 8.5f, FontStyle.Regular, renk ?? Tema.GriMetin);
         var oge = Yerlesim.Root.AddItem(string.Empty, etiket);
         oge.TextVisible = false;
     }

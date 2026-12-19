@@ -37,6 +37,9 @@ public static class Simgeler
 
     public static SvgImage Raporlar => Cizgi("""<path d="M4 20h16"/><path d="M7.5 16.5v-5"/><path d="M12 16.5V7"/><path d="M16.5 16.5v-7.5"/>""");
 
+    /// <summary>Dişli: "Klinik tanımları" ekranı.</summary>
+    public static SvgImage Ayarlar => Cizgi("""<circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="12" r="6.2"/><path d="M12 5.8V3.2"/><path d="M12 18.2v2.6"/><path d="M5.8 12H3.2"/><path d="M18.2 12h2.6"/><path d="M7.6 7.6 5.8 5.8"/><path d="M16.4 16.4l1.8 1.8"/><path d="M16.4 7.6l1.8-1.8"/><path d="M7.6 16.4 5.8 18.2"/>""");
+
     /// <summary>Sarı daire içinde baş harfler (ör. "DR"); hekim avatarı ve hasta kartlarındaki "DU", "ZA" kutuları için.</summary>
     public static Bitmap Avatar(string harfler, int boyut, Color? zemin = null)
     {

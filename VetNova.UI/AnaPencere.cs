@@ -57,6 +57,7 @@ public class AnaPencere : XtraForm
             [EkranTuru.Asilar] = () => new AsilarEkrani(),
             [EkranTuru.Faturalar] = () => new FaturalarEkrani(),
             [EkranTuru.Raporlar] = () => new HazirlaniyorEkrani("Raporlar", "Muayene ve fatura PDF raporları burada olacak."),
+            [EkranTuru.KlinikTanimlari] = () => new KlinikTanimlariEkrani(),
         });
         _ekranlar.EkranDegisti += ekran =>
         {
@@ -84,7 +85,7 @@ public class AnaPencere : XtraForm
             // Bilgi amaçlı "Hazırlanıyor" ekranları zaten hafif olduğu için sıraya alınmaz.
             if (!_kapanis.IsCancellationRequested)
                 HazirlikGorevi = _ekranlar.ArkaPlandaHazirlaAsync(
-                    [EkranTuru.Takvim, EkranTuru.Hastalar, EkranTuru.Muayene, EkranTuru.Asilar, EkranTuru.Faturalar], _kapanis.Token);
+                    [EkranTuru.Takvim, EkranTuru.Hastalar, EkranTuru.Muayene, EkranTuru.Asilar, EkranTuru.Faturalar, EkranTuru.KlinikTanimlari], _kapanis.Token);
 
             if (Olcum.Etkin)
                 await OlcumSenaryosu.CalistirAsync(this);
@@ -267,6 +268,7 @@ public class AnaPencere : XtraForm
         MenuOgesiEkle(menu, EkranTuru.Asilar, "Aşılar ve hatırlatmalar", Simgeler.Asilar);
         MenuOgesiEkle(menu, EkranTuru.Faturalar, "Faturalar", Simgeler.Faturalar);
         MenuOgesiEkle(menu, EkranTuru.Raporlar, "Raporlar", Simgeler.Raporlar);
+        MenuOgesiEkle(menu, EkranTuru.KlinikTanimlari, "Klinik tanımları", Simgeler.Ayarlar);
 
         // En altta hekimin baş harfleri (sarı avatar): menünün altına yapışan küçük bir panel.
         menu.Controls.Add(_avatar);

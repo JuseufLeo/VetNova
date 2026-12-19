@@ -10,6 +10,7 @@ public enum EkranTuru
     Asilar,
     Faturalar,
     Raporlar,
+    KlinikTanimlari,
 }
 
 /// <summary>

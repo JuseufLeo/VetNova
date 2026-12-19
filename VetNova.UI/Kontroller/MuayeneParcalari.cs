@@ -137,7 +137,7 @@ public class OncekiZiyaretKarti : Control
         }
 
         var hekim = _muayene.Veteriner?.GosterimAdi() ?? "Hekim yok";
-        var alt = $"{hekim} · {_muayene.ToplamTutar().ToString("N0", Turkce)} ₺";
+        var alt = $"{hekim} · {Para(_muayene.ToplamTutar())}";
         TextRenderer.DrawText(g, alt, AltYazi, new Rectangle(x, Height - Kenar - AltYazi.Height, sag - x, AltYazi.Height + 2), Tema.GriMetin,
             TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
     }

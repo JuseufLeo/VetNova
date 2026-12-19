@@ -180,7 +180,7 @@ public class ZiyaretKarti : Control
         int x = Kenar, y = Kenar, sag = Width - Kenar;
 
         // Sağ üst: ücret ve ödeme durumu
-        var ucret = $"{_muayene.ToplamTutar().ToString("N0", Turkce)} ₺";
+        var ucret = Para(_muayene.ToplamTutar());
         int ucretW = TextRenderer.MeasureText(ucret, UcretYazi).Width;
         TextRenderer.DrawText(g, ucret, UcretYazi, new Rectangle(sag - ucretW, y, ucretW, UstSatir), Tema.KoyuMetin,
             TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
@@ -231,7 +231,7 @@ public class ZiyaretKarti : Control
     private static (string Metin, Color Renk) OdemeDurumu(Fatura? fatura) => fatura?.Durum switch
     {
         FaturaDurumu.Odendi => ("Ödendi", Color.FromArgb(16, 135, 107)),
-        FaturaDurumu.KismenOdendi => ($"Kalan {fatura.Kalan.ToString("N0", Turkce)} ₺", Color.FromArgb(138, 90, 0)),
+        FaturaDurumu.KismenOdendi => ($"Kalan {Para(fatura.Kalan)}", Color.FromArgb(138, 90, 0)),
         FaturaDurumu.Odenmedi => ("Ödenmedi", Tema.Mercan),
         _ => ("Fatura yok", Tema.GriMetin),
     };
