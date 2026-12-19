@@ -42,7 +42,7 @@ public class AnaEkran : EkranTemeli
     private readonly LabelControl _ozetMetni = Etiket("Günün özeti hazırlanıyor…", 10.5f, FontStyle.Regular, Color.White);
     private readonly LabelControl _ozetDurumu = Etiket(string.Empty, 8.5f, FontStyle.Regular, Tema.SolukBeyaz);
     private readonly SimpleButton _ozetYenile = new() { Text = "↻", ToolTip = "Günün özetini yeniden hazırla" };
-    private readonly SimpleButton _hatirlatmaGonder = AnaDugme("Hatırlatma gönder");
+    private readonly SimpleButton _hatirlatmaHazirla = AnaDugme("Hatırlatma hazırla");
     private bool _ozetHazirlaniyor;
 
     // Haftalık grafik
@@ -174,7 +174,7 @@ public class AnaEkran : EkranTemeli
         }
 
         _asiKarti.Guncelle(pano.AsisiYaklasanSayisi.ToString(), "Aşısı yaklaşan",
-            pano.AsisiGecikmisSayisi > 0 ? $"{pano.AsisiGecikmisSayisi} tanesi gecikmiş!" : "30 gün içinde");
+            pano.AsisiGecikmisSayisi > 0 ? $"{pano.AsisiGecikmisSayisi} tanesi gecikmiş!" : $"{AsiDurumKurali.YaklasanGun} gün içinde");
         _odemeKarti.Guncelle($"{pano.BekleyenOdemeTutari.ToString("N0", Turkce)} ₺", "Bekleyen ödeme", $"{pano.BekleyenOdemeSayisi} fatura");
         _hastaKarti.Guncelle(pano.KayitliHastaSayisi.ToString(), "Kayıtlı hasta", $"Bu ay +{pano.BuAyYeniHastaSayisi} yeni");
     }
@@ -370,11 +370,15 @@ public class AnaEkran : EkranTemeli
         var alt = new Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = Tema.Lacivert };
         _ozetDurumu.Dock = DockStyle.Top;
         _ozetDurumu.BackColor = Tema.Lacivert;
-        _hatirlatmaGonder.Dock = DockStyle.Left;
-        _hatirlatmaGonder.Width = 170;
-        _hatirlatmaGonder.Click += async (_, _) => await GitAsync(EkranTuru.Asilar);
+        _hatirlatmaHazirla.Dock = DockStyle.Left;
+        _hatirlatmaHazirla.Width = 170;
+        _hatirlatmaHazirla.Click += async (_, _) =>
+        {
+            if (FindForm() is AnaPencere pencere)
+                await pencere.HatirlatilacaklariAcAsync();
+        };
         var dugmeSatiri = new Panel { Dock = DockStyle.Bottom, Height = 36, BackColor = Tema.Lacivert };
-        dugmeSatiri.Controls.Add(_hatirlatmaGonder);
+        dugmeSatiri.Controls.Add(_hatirlatmaHazirla);
         alt.Controls.Add(dugmeSatiri);
         alt.Controls.Add(_ozetDurumu);
 

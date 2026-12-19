@@ -491,17 +491,20 @@ public class HastaKartiGorunumu : XtraUserControl
     {
         var bugun = DateTime.Today;
         // Her aşının en son kaydı durumunu gösterir; daha eski dozlar "Yenilendi" olarak listelenir.
-        var sonKayitlar = hayvan.AsiKayitlari.GroupBy(a => a.AsiId).Select(g => g.OrderByDescending(a => a.UygulamaTarihi).First()).ToHashSet();
+        var sonKayitlar = AsiDurumKurali.EnSonKayitlar(hayvan.AsiKayitlari).ToHashSet();
         _asiTablosu.DataSource = hayvan.AsiKayitlari
             .OrderByDescending(a => a.UygulamaTarihi)
             .Select(a =>
             {
-                int? kalan = a.SonrakiTarih is null ? null : (a.SonrakiTarih.Value.Date - bugun).Days;
+                int? kalan = AsiDurumKurali.KalanGun(a, bugun);
                 var (durum, renk) = !sonKayitlar.Contains(a) ? ("Yenilendi", DurumRengi.Gri)
                     : kalan is null ? ("Tek doz", DurumRengi.Gri)
-                    : kalan < 0 ? ($"{-kalan} gün gecikti", DurumRengi.Kirmizi)
-                    : kalan <= HastaKartiBilgileri.YaklasanGun ? ($"{kalan} gün kaldı", DurumRengi.Sari)
-                    : ("Güncel", DurumRengi.Yesil);
+                    : AsiDurumKurali.Hesapla(a, bugun) switch
+                    {
+                        AsiDurumu.Gecikti => ($"{-kalan} gün gecikti", DurumRengi.Kirmizi),
+                        AsiDurumu.Yaklasiyor => (kalan == 0 ? "Bugün" : $"{kalan} gün kaldı", DurumRengi.Sari),
+                        _ => ("Güncel", DurumRengi.Yesil),
+                    };
                 return new AsiSatiri(a.Asi?.Ad ?? "?", a.UygulamaTarihi, a.SonrakiTarih, durum, renk, a.Veteriner?.GosterimAdi() ?? "—");
             })
             .ToList();

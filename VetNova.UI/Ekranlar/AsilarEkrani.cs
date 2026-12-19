@@ -136,6 +136,25 @@ public partial class AsilarEkrani : EkranTemeli
     }
 
     /// <summary>
+    /// Ana ekrandaki "Hatırlatma hazırla" için: arama temizlenir, liste geciken ve yaklaşan aşılara süzülür.
+    /// Ekran gösterilmeden önce çağrılır; veri, gösterimdeki tek yüklemeyle okunur.
+    /// </summary>
+    public void HatirlatilacaklariSuz()
+    {
+        _filtreSessiz = true;
+        try
+        {
+            _arama.Text = string.Empty;
+            _aramaZamanlayici.Stop();
+            _durumFiltresi.SelectedIndex = HatirlatilacaklarSirasi;
+        }
+        finally
+        {
+            _filtreSessiz = false;
+        }
+    }
+
+    /// <summary>
     /// Yenilenen listede seçili kaydı yeniden bulur. Kayıt süzüldüğü için listede yoksa hiçbir satır seçili olmaz;
     /// ama panelde yazılan ya da hazır bir hatırlatma varsa panel o hastada kalır (arama yapmak metni silmesin).
     /// </summary>

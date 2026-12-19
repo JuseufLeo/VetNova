@@ -78,7 +78,7 @@ public class AnaPencere : XtraForm
             // Bilgi amaçlı "Hazırlanıyor" ekranları zaten hafif olduğu için sıraya alınmaz.
             if (!_kapanis.IsCancellationRequested)
                 HazirlikGorevi = _ekranlar.ArkaPlandaHazirlaAsync(
-                    [EkranTuru.Takvim, EkranTuru.Hastalar, EkranTuru.Muayene, EkranTuru.Faturalar], _kapanis.Token);
+                    [EkranTuru.Takvim, EkranTuru.Hastalar, EkranTuru.Muayene, EkranTuru.Asilar, EkranTuru.Faturalar], _kapanis.Token);
 
             if (Olcum.Etkin)
                 await OlcumSenaryosu.CalistirAsync(this);
@@ -180,6 +180,17 @@ public class AnaPencere : XtraForm
         if (_ekranlar.Getir(EkranTuru.Faturalar) is FaturalarEkrani faturalar)
             faturalar.FaturayiSec(faturaId);
         await GosterAsync(EkranTuru.Faturalar);
+    }
+
+    /// <summary>
+    /// Aşılar ekranını yalnızca geciken ve yaklaşan aşılar görünecek şekilde açar (ana ekrandaki "Hatırlatma hazırla").
+    /// </summary>
+    public async Task HatirlatilacaklariAcAsync()
+    {
+        _ekranlar.Kur(EkranTuru.Asilar);
+        if (_ekranlar.Getir(EkranTuru.Asilar) is AsilarEkrani asilar)
+            asilar.HatirlatilacaklariSuz();
+        await GosterAsync(EkranTuru.Asilar);
     }
 
     /// <summary>Hastalar ekranına geçip hastanın kartını açar (muayene ekranındaki "Tüm geçmiş").</summary>

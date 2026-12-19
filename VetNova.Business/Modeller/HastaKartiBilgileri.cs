@@ -15,9 +15,6 @@ public class HastaKartiBilgileri
 {
     private static readonly CultureInfo Turkce = new("tr-TR");
 
-    /// <summary>Kartta "yaklaşıyor" uyarısı verilecek gün sayısı (ana ekrandaki "Aşısı yaklaşan" kartıyla aynı).</summary>
-    public const int YaklasanGun = AsiDurumKurali.YaklasanGun;
-
     public HastaKartiBilgileri(Hayvan hayvan, DateTime? bugun = null)
     {
         var gun = (bugun ?? DateTime.Today).Date;
