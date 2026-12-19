@@ -339,6 +339,10 @@ public partial class AsilarEkrani : EkranTemeli
             Sutun(nameof(AsiListesiSatiri.DurumAdi), "Durum", 95),
             Sutun(nameof(AsiListesiSatiri.SonHatirlatma), "Hatırlatma", 90, tarih: true),
         });
+        // Pencere daralınca ad sütunları küçülür; tarihler ve durum "…" ile kesilmez.
+        foreach (var tarih in new[] { nameof(AsiListesiSatiri.UygulamaTarihi), nameof(AsiListesiSatiri.SonrakiTarih), nameof(AsiListesiSatiri.SonHatirlatma) })
+            EnAzGenislik(_gorunum, tarih, "88.88.8888");
+        EnAzGenislik(_gorunum, nameof(AsiListesiSatiri.DurumAdi), "Yaklaşıyor");
         _gorunum.CustomDrawCell += HucreCiz;
         _gorunum.CustomColumnDisplayText += (_, e) =>
         {

@@ -116,6 +116,18 @@ internal static class Arayuz
         gorunum.Appearance.HideSelectionRow.ForeColor = Tema.KoyuMetin;
     }
 
+    /// <summary>
+    /// Pencere daralınca sütunlar küçülür; bu sütun ise örnek metnin ve başlığının sığacağı genişlikten daha dar olmaz
+    /// (tarih ve tutar "…" ile kesilmesin). Genişlik yazı tipiyle ölçülür, sabit sayı yazılmaz.
+    /// </summary>
+    public static void EnAzGenislik(GridView gorunum, string alan, string ornek)
+    {
+        var sutun = gorunum.Columns[alan];
+        int yazi = TextRenderer.MeasureText(ornek, gorunum.Appearance.Row.Font, Size.Empty, TextFormatFlags.NoPadding).Width;
+        int baslik = TextRenderer.MeasureText(sutun.Caption, gorunum.Appearance.HeaderPanel.Font, Size.Empty, TextFormatFlags.NoPadding).Width;
+        sutun.MinWidth = Math.Max(yazi, baslik) + 16;
+    }
+
     /// <summary>Aşı durumunun etiket renkleri: Gecikti mercan, Yaklaşıyor sarı, Güncel nane (aşı listesi ve hasta kartı).</summary>
     public static (Color Zemin, Color Yazi) AsiDurumRenkleri(AsiDurumu durum) => durum switch
     {

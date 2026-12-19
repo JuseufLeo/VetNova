@@ -433,9 +433,12 @@ public class FaturalarEkrani : EkranTemeli
             Sutun(nameof(FaturaListesiSatiri.Kalan), "Kalan", 95, "N2", " ₺"),
             Sutun(nameof(FaturaListesiSatiri.DurumAdi), "Durum", 120),
         });
-        // Pencere daralınca sütunlar küçülür; fatura numarası ise hiçbir zaman "…" ile kesilmez.
-        _gorunum.Columns[nameof(FaturaListesiSatiri.FaturaNo)].MinWidth =
-            TextRenderer.MeasureText(Fatura.NumaraUret(DateTime.Today, 888888), _gorunum.Appearance.Row.Font).Width + 16;
+        // Pencere daralınca hasta ve sahip sütunları küçülür; numara, tarih, tutar ve durum "…" ile kesilmez.
+        EnAzGenislik(_gorunum, nameof(FaturaListesiSatiri.FaturaNo), Fatura.NumaraUret(DateTime.Today, 888888));
+        EnAzGenislik(_gorunum, nameof(FaturaListesiSatiri.Tarih), "88.88.8888");
+        foreach (var tutar in new[] { nameof(FaturaListesiSatiri.Toplam), nameof(FaturaListesiSatiri.Odenen), nameof(FaturaListesiSatiri.Kalan) })
+            EnAzGenislik(_gorunum, tutar, "8.888,88 ₺");
+        EnAzGenislik(_gorunum, nameof(FaturaListesiSatiri.DurumAdi), "Kısmen ödendi");
         _gorunum.CustomDrawCell += HucreCiz;
         _gorunum.FocusedRowChanged += async (_, _) =>
         {
@@ -633,5 +636,12 @@ public class FaturalarEkrani : EkranTemeli
         int kenar = kucuk ? 16 : 24;
         _kok.Padding = new Padding(kenar, kucuk ? 8 : 14, kenar, kenar);
         _gorunum.RowHeight = kucuk ? 38 : 44;
+
+        // Dar pencerede (1366 ve altı) hasta ve sahip adları okunsun diye "Ödenen" sütunu gizlenir;
+        // aynı bilgi sağdaki ayrıntıda var, listede Toplam ve Kalan yeterli.
+        var odenen = _gorunum.Columns[nameof(FaturaListesiSatiri.Odenen)];
+        int sira = Width < 1300 ? -1 : _gorunum.Columns[nameof(FaturaListesiSatiri.Toplam)].VisibleIndex + 1;
+        if (odenen.VisibleIndex != sira)
+            odenen.VisibleIndex = sira;
     }
 }
