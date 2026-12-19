@@ -84,7 +84,7 @@ public class AnaEkran : EkranTemeli
     public override async Task YenileAsync()
     {
         _pano = await Task.Run(() => new OzetServisi().PanoyuGetir());
-        var hekim = await Task.Run(() => new VeterinerServisi().Listele().FirstOrDefault());
+        var hekim = await Task.Run(() => new VeterinerServisi().VarsayilanHekim());
 
         _merhaba.Text = hekim is null ? "Merhaba" : $"Merhaba, {hekim.GosterimAdi()}";
         _tarih.Text = $"{DateTime.Today.ToString("dddd, d MMMM", Turkce)} · bugün {_pano.BugunkuRandevuSayisi} randevu";

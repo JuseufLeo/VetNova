@@ -137,6 +137,32 @@ public class MuayeneEkrani : EkranTemeli
         }
         if (!_degisti)
             await YukleAsync();
+        else
+            await SecimListeleriniYenileAsync(); // Kaydedilemeyen yazılar dururken de yeni hizmet ve hekim görünsün
+    }
+
+    /// <summary>Yalnızca hekim ve hizmet seçim listelerini yeniden okur; ekrandaki yazılara dokunmaz.</summary>
+    private async Task SecimListeleriniYenileAsync()
+    {
+        try
+        {
+            var (hizmetler, hekimler) = await Task.Run(() => (new HizmetServisi().Listele(), new VeterinerServisi().Listele()));
+            if (!IsDisposed)
+                SecimListeleriniDoldur(hizmetler, hekimler);
+        }
+        catch (Exception hata)
+        {
+            Program.HataGoster(hata);
+        }
+    }
+
+    private void SecimListeleriniDoldur(List<Hizmet> hizmetler, List<Veteriner> hekimler)
+    {
+        _hekim.Properties.DataSource = hekimler.Select(v => new Secenek(v.Id, v.GosterimAdi())).ToList();
+        _hizmetSecimi.Properties.DataSource = hizmetler
+            .OrderBy(x => x is Ilac).ThenBy(x => x.Ad, StringComparer.Create(Turkce, false))
+            .Select(x => new Secenek(x.Id, x.Ad, x is Ilac ? "İlaç" : "İşlem", Para(x.BirimFiyat)))
+            .ToList();
     }
 
     /// <summary>Ana ekrandaki "Muayeneyi başlat", akış tablosu ve takvimdeki sağ tık menüsü buradan açar.</summary>
@@ -144,7 +170,12 @@ public class MuayeneEkrani : EkranTemeli
 
     /// <summary>Hasta kartındaki "Muayene başlat": bugünkü randevusu varsa o, yoksa randevusuz (acil) muayene.</summary>
     public Task HastaIcinAcAsync(int hayvanId)
-        => AcAsync(() => _muayeneler.HastaIcinAc(hayvanId, new VeterinerServisi().Listele().First().Id));
+        => AcAsync(() =>
+        {
+            var hekim = new VeterinerServisi().VarsayilanHekim()
+                ?? throw new GecersizVeriException("Muayene başlatmak için önce Klinik tanımları ekranından bir veteriner ekleyin.");
+            return _muayeneler.HastaIcinAc(hayvanId, hekim.Id);
+        });
 
     private async Task AcAsync(Func<int> acici)
     {
@@ -219,16 +250,11 @@ public class MuayeneEkrani : EkranTemeli
             VitalDurumlariniGuncelle();
 
             _sikayet.Text = m.Sikayet ?? string.Empty;
-            _hekim.Properties.DataSource = hekimler.Select(v => new Secenek(v.Id, v.GosterimAdi())).ToList();
+            SecimListeleriniDoldur(hizmetler, hekimler);
             _hekim.EditValue = m.VeterinerId;
             _hekimNotu.Text = m.HekimNotu ?? string.Empty;
             _tani.Text = m.Tani ?? string.Empty;
             _tedavi.Text = m.Tedavi ?? string.Empty;
-
-            _hizmetSecimi.Properties.DataSource = hizmetler
-                .OrderBy(x => x is Ilac).ThenBy(x => x.Ad, StringComparer.Create(Turkce, false))
-                .Select(x => new Secenek(x.Id, x.Ad, x is Ilac ? "İlaç" : "İşlem", Para(x.BirimFiyat)))
-                .ToList();
 
             ZiyaretKartlariniDoldur();
             KalemleriGoster();

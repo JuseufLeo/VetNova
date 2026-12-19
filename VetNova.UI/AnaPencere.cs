@@ -63,6 +63,8 @@ public class AnaPencere : XtraForm
         {
             Text = $"VetNova — {ekran.Baslik}";
             MenuSeciminiGuncelle();
+            if (ekran is AnaEkran)
+                _ = HekimAvatariniAyarlaAsync(); // Karşılamadaki ad ile avatar aynı anda güncellensin
         };
         FormClosing += (_, e) =>
         {
@@ -77,7 +79,6 @@ public class AnaPencere : XtraForm
         {
             Olcum.Isaretle("load");
             Olcum.DonmaIzleyicisiniBaslat(this);
-            _ = HekimAvatariniAyarlaAsync();
             await GosterAsync(EkranTuru.AnaEkran);
             Olcum.Isaretle("anaekran");
 
@@ -117,16 +118,17 @@ public class AnaPencere : XtraForm
     }
 
     /// <summary>
-    /// Giriş ekranı olmadığı için ilk veterinerin baş harfleri gösterilir (ör. Ahmet Kaya → "AK").
+    /// Giriş ekranı olmadığı için varsayılan hekimin (ilk kaydedilen) baş harfleri gösterilir (ör. Ahmet Kaya → "AK").
     /// Hekim arka planda okunur; açılış bunu beklemez.
     /// </summary>
     private async Task HekimAvatariniAyarlaAsync()
     {
         try
         {
-            var hekim = await Task.Run(() => new VeterinerServisi().Listele().FirstOrDefault());
+            var hekim = await Task.Run(() => new VeterinerServisi().VarsayilanHekim());
             if (hekim is null || IsDisposed)
                 return;
+            _avatar.Image?.Dispose();
             _avatar.Image = Simgeler.Avatar(BasHarfler(hekim.AdSoyad), 36);
             _avatarIpucu.SetToolTip(_avatar, hekim.GosterimAdi());
         }

@@ -75,8 +75,7 @@ public class TakvimEkrani : EkranTemeli
     /// <summary>Ekrana her girişte görünen aralığın randevuları, hekimler ve öneri yeniden okunur.</summary>
     public override async Task YenileAsync()
     {
-        if (_hekimKutulari.Count == 0)
-            await HekimleriYukleAsync();
+        await HekimleriYukleAsync();
         await VeriyiYukleAsync();
     }
 
@@ -777,18 +776,25 @@ public class TakvimEkrani : EkranTemeli
         _bosSaatler.ResumeLayout();
     }
 
-    /// <summary>Hekim listesi arka planda okunur (ekran donmasın), kutular arayüzde oluşturulur.</summary>
+    /// <summary>
+    /// Hekim listesi her gösterimde arka planda okunur; yeni eklenen hekim hemen görünür. Kutular yalnızca liste
+    /// değiştiyse yeniden oluşturulur ve kullanıcının kaldırdığı işaretler korunur (yeni hekim işaretli gelir).
+    /// </summary>
     private async Task HekimleriYukleAsync()
     {
         try
         {
             var hekimler = await Task.Run(() => new VeterinerServisi().Listele());
-            if (_hekimKutulari.Count > 0)
-                return; // Bu arada (ör. hızlı ekran geçişinde) başka bir çağrı listeyi doldurdu
+            if (IsDisposed || hekimler.Select(h => (h.Id, h.GosterimAdi())).SequenceEqual(_hekimKutulari.Select(k => (k.Key, k.Value.Text))))
+                return;
+            var kapalilar = _hekimKutulari.Where(k => !k.Value.Checked).Select(k => k.Key).ToHashSet();
+            foreach (var eski in _hekimKutulari.Values)
+                eski.Dispose(); // Listeden de kendiliğinden çıkar
+            _hekimKutulari.Clear();
             _hekimListesi.Controls.Clear();
             foreach (var hekim in hekimler)
             {
-                var kutu = new CheckEdit { Text = hekim.GosterimAdi(), Checked = true, Width = 220, Margin = new Padding(0, 0, 0, 2), BackColor = Color.White };
+                var kutu = new CheckEdit { Text = hekim.GosterimAdi(), Checked = !kapalilar.Contains(hekim.Id), Width = 220, Margin = new Padding(0, 0, 0, 2), BackColor = Color.White };
                 kutu.Properties.Appearance.Font = new Font("Segoe UI", 10f);
                 kutu.Properties.Appearance.ForeColor = Tema.KoyuMetin;
                 kutu.CheckedChanged += (_, _) => KutulariOlustur(); // Veritabanına gitmeden süzer

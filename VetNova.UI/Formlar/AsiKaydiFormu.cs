@@ -51,7 +51,7 @@ public class AsiKaydiFormu : KayitFormu
 
         _hasta.EditValue = hayvanId;
         _asi.EditValue = asiId;
-        _hekim.EditValue = listeler.Hekimler.FirstOrDefault()?.Id;
+        _hekim.EditValue = listeler.Hekimler.MinBy(h => h.Id)?.Id; // Varsayılan hekim: ilk kaydedilen
         _tarih.DateTime = DateTime.Today;
         SonrakiTarihiGoster();
     }
