@@ -16,7 +16,7 @@ public class HastaKartiBilgileri
     private static readonly CultureInfo Turkce = new("tr-TR");
 
     /// <summary>Kartta "yaklaşıyor" uyarısı verilecek gün sayısı (ana ekrandaki "Aşısı yaklaşan" kartıyla aynı).</summary>
-    public const int YaklasanGun = 30;
+    public const int YaklasanGun = AsiDurumKurali.YaklasanGun;
 
     public HastaKartiBilgileri(Hayvan hayvan, DateTime? bugun = null)
     {
@@ -135,11 +135,9 @@ public class HastaKartiBilgileri
     private static List<AsiUyarisi> AsiUyarilariniBul(Hayvan hayvan, DateTime bugun)
     {
         var uyarilar = new List<(int KalanGun, AsiUyarisi Uyari)>();
-        foreach (var grup in hayvan.AsiKayitlari.Where(a => a.SonrakiTarih is not null).GroupBy(a => a.AsiId))
+        foreach (var son in AsiDurumKurali.EnSonKayitlar(hayvan.AsiKayitlari))
         {
-            var son = grup.OrderByDescending(a => a.UygulamaTarihi).First();
-            int kalan = (son.SonrakiTarih!.Value.Date - bugun).Days;
-            if (kalan > YaklasanGun)
+            if (AsiDurumKurali.Hesapla(son, bugun) == AsiDurumu.Guncel || AsiDurumKurali.KalanGun(son, bugun) is not { } kalan)
                 continue;
 
             var ad = son.Asi?.Ad ?? "Aşı";

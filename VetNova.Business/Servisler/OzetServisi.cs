@@ -18,7 +18,7 @@ public class OzetServisi : ServisTemeli
 
         // Aşı listelerinin kuralları AsiServisi'nde; aynısını burada tekrar yazmak yerine onu kullanıyoruz.
         var asiServisi = new AsiServisi(ContextFabrikasi);
-        int yaklasan = asiServisi.Yaklasanlar(30, bugun).Count;
+        int yaklasan = asiServisi.Yaklasanlar(bugun: bugun).Count;
         int gecikmis = asiServisi.Gecikmisler(bugun).Count;
 
         return Calistir(db =>

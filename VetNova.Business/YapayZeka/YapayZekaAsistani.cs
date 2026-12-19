@@ -1,4 +1,5 @@
 using VetNova.Data;
+using VetNova.Entities;
 
 namespace VetNova.Business;
 
@@ -174,7 +175,7 @@ public class YapayZekaAsistani
                 Telefon = sahip.Telefon,
                 Eposta = sahip.Eposta,
                 AsiKayitlari = kayitlar,
-                GecikmisVar = kayitlar.Any(k => AsiZamani.Gecikmis(k, bugun)),
+                GecikmisVar = kayitlar.Any(k => AsiDurumKurali.Hesapla(k, bugun) == AsiDurumu.Gecikti),
                 Metin = metin ?? HatirlatmaSablonu.Olustur(kayitlar, bugun),
                 YapayZekaIleHazirlandi = metin is not null,
                 Kaynak = kaynak,

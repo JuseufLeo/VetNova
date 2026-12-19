@@ -55,17 +55,11 @@ internal static class MesajBicimleyici
     public static string UzunTarih(DateTime tarih) => tarih.ToString("d MMMM yyyy", Turkce);
 }
 
-/// <summary>Bir aşı kaydının bugüne göre durumu (kaç gün kaldı / kaç gün geçti). Küçük modeller tarih hesabında hata yaptığı için kodda hesaplanır.</summary>
+/// <summary>Aşı durumunun yapay zekaya verilen yazılı hali. Küçük modeller tarih hesabında hata yaptığı için gün sayısı kodda hesaplanır.</summary>
 internal static class AsiZamani
 {
-    /// <summary>Sonraki doza kalan gün; negatifse o kadar gün gecikmiş. Tarih yoksa null.</summary>
-    public static int? KalanGun(AsiKaydi kayit, DateTime bugun)
-        => kayit.SonrakiTarih is null ? null : (kayit.SonrakiTarih.Value.Date - bugun.Date).Days;
-
-    public static bool Gecikmis(AsiKaydi kayit, DateTime bugun) => KalanGun(kayit, bugun) < 0;
-
     /// <summary>"GECİKTİ (7 gün geçti)" ya da "YAKLAŞIYOR (8 gün kaldı)".</summary>
-    public static string DurumMetni(AsiKaydi kayit, DateTime bugun) => KalanGun(kayit, bugun) switch
+    public static string DurumMetni(AsiKaydi kayit, DateTime bugun) => AsiDurumKurali.KalanGun(kayit, bugun) switch
     {
         null => "tarih belirlenmemiş",
         < 0 and var g => $"GECİKTİ ({-g} gün geçti)",

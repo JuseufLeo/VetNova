@@ -43,17 +43,4 @@ public class AsiKaydi : BaseEntity
 
     /// <summary>Bu aşı için sahibe gönderilmiş hatırlatmalar.</summary>
     public List<Hatirlatma> Hatirlatmalar { get; set; } = new();
-
-    /// <summary>Sonraki aşının tarihi geçti mi?</summary>
-    public bool GecikmisMi(DateTime? bugun = null)
-        => SonrakiTarih is not null && SonrakiTarih.Value.Date < (bugun ?? DateTime.Today).Date;
-
-    /// <summary>Sonraki aşıya belirtilen gün sayısından az mı kaldı? (Ana ekrandaki uyarı kartı için.)</summary>
-    public bool YaklasiyorMu(int gunIcinde = 30, DateTime? bugun = null)
-    {
-        if (SonrakiTarih is null)
-            return false;
-        var gun = (bugun ?? DateTime.Today).Date;
-        return SonrakiTarih.Value.Date >= gun && SonrakiTarih.Value.Date <= gun.AddDays(gunIcinde);
-    }
 }

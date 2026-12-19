@@ -11,7 +11,7 @@ namespace VetNova.Business;
 /// </summary>
 public class AsiHatirlatmaServisi : ServisTemeli
 {
-    public const int VarsayilanGun = 30;
+    public const int VarsayilanGun = AsiDurumKurali.YaklasanGun;
 
     private readonly AsiServisi _asilar;
 

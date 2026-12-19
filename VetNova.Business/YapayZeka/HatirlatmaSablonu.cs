@@ -14,7 +14,7 @@ public static class HatirlatmaSablonu
         if (kayitlar.Count == 0)
             throw new GecersizVeriException("Hatırlatılacak aşı veya uygulama seçilmedi.");
 
-        var gecikmis = kayitlar.Where(k => AsiZamani.Gecikmis(k, bugun)).OrderBy(k => k.SonrakiTarih).ToList();
+        var gecikmis = kayitlar.Where(k => AsiDurumKurali.Hesapla(k, bugun) == AsiDurumu.Gecikti).OrderBy(k => k.SonrakiTarih).ToList();
         var yaklasan = kayitlar.Except(gecikmis).OrderBy(k => k.SonrakiTarih).ToList();
 
         var cumleler = new List<string>();

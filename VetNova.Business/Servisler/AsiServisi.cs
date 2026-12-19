@@ -49,29 +49,22 @@ public class AsiServisi : BaseServis<Asi>
             .ToList());
 
     /// <summary>Sonraki aşısına belirtilen günden az kalanlar, en yakını önce.</summary>
-    public List<AsiKaydi> Yaklasanlar(int gunIcinde = 30, DateTime? bugun = null)
+    public List<AsiKaydi> Yaklasanlar(int gunIcinde = AsiDurumKurali.YaklasanGun, DateTime? bugun = null)
         => Calistir(db => GuncelKayitlar(db)
-            .Where(a => a.YaklasiyorMu(gunIcinde, bugun))
+            .Where(a => AsiDurumKurali.Hesapla(a, bugun ?? DateTime.Today, gunIcinde) == AsiDurumu.Yaklasiyor)
             .OrderBy(a => a.SonrakiTarih)
             .ToList());
 
     /// <summary>Sonraki aşı tarihi geçmiş olanlar, en çok geciken önce.</summary>
     public List<AsiKaydi> Gecikmisler(DateTime? bugun = null)
         => Calistir(db => GuncelKayitlar(db)
-            .Where(a => a.GecikmisMi(bugun))
+            .Where(a => AsiDurumKurali.Hesapla(a, bugun ?? DateTime.Today) == AsiDurumu.Gecikti)
             .OrderBy(a => a.SonrakiTarih)
             .ToList());
 
-    /// <summary>
-    /// Her hayvan + aşı çifti için sadece en son kayıt. Hayvan yeniden aşılandıysa
-    /// eski kaydın tarihi geçmiş olsa bile "gecikmiş" sayılmaz.
-    /// </summary>
+    /// <summary>Her hayvan + aşı çiftinin en son kaydı (bkz. <see cref="AsiDurumKurali.EnSonKayitlar"/>).</summary>
     private static List<AsiKaydi> GuncelKayitlar(VetNovaDbContext db)
-        => KayitSorgusu(db)
-            .ToList()
-            .GroupBy(a => (a.HayvanId, a.AsiId))
-            .Select(grup => grup.OrderByDescending(a => a.UygulamaTarihi).First())
-            .ToList();
+        => AsiDurumKurali.EnSonKayitlar(KayitSorgusu(db).ToList());
 
     private static IQueryable<AsiKaydi> KayitSorgusu(VetNovaDbContext db)
         => db.AsiKayitlari.AsNoTracking()

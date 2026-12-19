@@ -95,9 +95,7 @@ internal static class IstemSablonlari
 
         sb.AppendLine();
         sb.AppendLine("AŞILAR VE KORUYUCU UYGULAMALAR (her birinin son kaydı)");
-        var sonAsilar = hayvan.AsiKayitlari
-            .GroupBy(a => a.AsiId)
-            .Select(g => g.OrderByDescending(a => a.UygulamaTarihi).First())
+        var sonAsilar = AsiDurumKurali.EnSonKayitlar(hayvan.AsiKayitlari)
             .OrderBy(a => a.SonrakiTarih)
             .ToList();
         if (sonAsilar.Count == 0)
@@ -105,10 +103,10 @@ internal static class IstemSablonlari
         foreach (var asi in sonAsilar)
         {
             // Küçük modeller tarihleri karşılaştırırken hata yapabildiği için durumu hazır, açık bir cümleyle veriyoruz.
-            int kalanGun = asi.SonrakiTarih is null ? int.MaxValue : (asi.SonrakiTarih.Value.Date - bugun.Date).Days;
+            int kalanGun = AsiDurumKurali.KalanGun(asi, bugun) ?? int.MaxValue;
             var durum = asi.SonrakiTarih is null ? "sonraki tarih belirlenmemiş"
                 : kalanGun < 0 ? $"DİKKAT: GECİKMİŞ, sonraki doz {-kalanGun} gün önce yapılmalıydı"
-                : kalanGun <= 30 ? $"DİKKAT: YAKLAŞIYOR, sonraki doza {kalanGun} gün kaldı"
+                : kalanGun <= AsiDurumKurali.YaklasanGun ? $"DİKKAT: YAKLAŞIYOR, sonraki doza {kalanGun} gün kaldı"
                 : $"güncel, sonraki doza {kalanGun} gün var";
             sb.AppendLine($"- {asi.Asi?.Ad} ({TurEtiketi(asi.Asi)}): son uygulama {asi.UygulamaTarihi:dd.MM.yyyy}, sonraki doz {asi.SonrakiTarih:dd.MM.yyyy} → {durum}");
         }
@@ -166,7 +164,7 @@ internal static class IstemSablonlari
         sb.AppendLine();
         sb.AppendLine("SAYILAR");
         sb.AppendLine($"- Kayıtlı hasta: {pano.KayitliHastaSayisi}");
-        sb.AppendLine($"- Aşısı 30 gün içinde yaklaşan: {pano.AsisiYaklasanSayisi}, aşısı gecikmiş: {pano.AsisiGecikmisSayisi}");
+        sb.AppendLine($"- Aşısı {AsiDurumKurali.YaklasanGun} gün içinde yaklaşan: {pano.AsisiYaklasanSayisi}, aşısı gecikmiş: {pano.AsisiGecikmisSayisi}");
         sb.AppendLine($"- Bekleyen ödeme: {pano.BekleyenOdemeSayisi} fatura, toplam {pano.BekleyenOdemeTutari.ToString("N2", Turkce)} TL");
         return sb.ToString();
     }
@@ -197,7 +195,7 @@ internal static class IstemSablonlari
             var tarih = k.SonrakiTarih is null ? "belirlenmemiş" : MesajBicimleyici.UzunTarih(k.SonrakiTarih.Value);
             // Küçük modeller talimata, ilgili verinin hemen yanında yazıldığında daha iyi uyuyor.
             // "aşının" / "uygulamanın": TurAdi + "nın" ekiyle.
-            var talimat = AsiZamani.Gecikmis(k, bugun)
+            var talimat = AsiDurumKurali.Hesapla(k, bugun) == AsiDurumu.Gecikti
                 ? $"mesajda bu {k.Asi.TurAdi}nın zamanının geçtiğini nazikçe ve açıkça söyle"
                 : $"mesajda bu {k.Asi.TurAdi}nın tarihini ({tarih}) mutlaka yaz";
             sb.AppendLine($"- {k.Hayvan.Ad} ({k.Hayvan.Tur.GorunenAd()}): {k.Asi.Ad} ({TurEtiketi(k.Asi)}) — sonraki tarih {tarih} → {AsiZamani.DurumMetni(k, bugun)} → {talimat}");
