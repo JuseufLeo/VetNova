@@ -78,6 +78,7 @@ public class HayvanFormu : KayitFormu
         {
             _tur.EditValue = HayvanTuru.Kedi;
             _cinsiyet.EditValue = Cinsiyet.Bilinmiyor;
+            _dogum.EditValue = null; // DateEdit kendiliğinden bugünle açılır; bilinmeyen tarih kayda geçmesin
             if (sahipId is not null)
                 _sahip.EditValue = sahipId;
             return;
