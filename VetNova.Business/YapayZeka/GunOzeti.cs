@@ -68,7 +68,14 @@ public class GunOzetiOnbellegi
     /// <summary>Demo verisi yenilendiğinde eski özet geçersiz olur.</summary>
     public void Temizle()
     {
-        try { File.Delete(_dosya); } catch (Exception) { }
+        try
+        {
+            File.Delete(_dosya);
+        }
+        catch (Exception)
+        {
+            // Silinemezse (ör. dosya o an kullanımda) demo verisinin yenilenmesi durmasın; özet ↻ düğmesiyle yeniden hazırlanabilir.
+        }
     }
 }
 

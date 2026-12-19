@@ -57,9 +57,6 @@ public class HayvanServisi : BaseServis<Hayvan>
 
     private static string Kucult(string? metin) => (metin ?? string.Empty).Trim().ToLower(Turkce);
 
-    public List<Hayvan> SahibininHayvanlari(int sahipId)
-        => Calistir(db => new Repository<Hayvan>(db).Listele(h => h.SahipId == sahipId).OrderBy(h => h.Ad).ToList());
-
     /// <summary>
     /// Hasta kartı için hayvanın tüm geçmişini tek seferde getirir:
     /// sahibi, muayeneleri (hekim, işlemler, fatura), aşıları ve randevuları. Listeler yeniden eskiye sıralıdır.

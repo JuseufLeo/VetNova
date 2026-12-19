@@ -224,8 +224,6 @@ public sealed class YedekDurumu
             _atlamaBitisi = _saat() + sure;
     }
 
-    public bool IsitmaSuruyor => Volatile.Read(ref _isitmaSuruyor) == 1;
-
     internal bool IsitmayiBaslat() => Interlocked.CompareExchange(ref _isitmaSuruyor, 1, 0) == 0;
 
     internal void IsitmaBitti() => Interlocked.Exchange(ref _isitmaSuruyor, 0);
