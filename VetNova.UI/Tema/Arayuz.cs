@@ -112,6 +112,14 @@ internal static class Arayuz
         gorunum.Appearance.HideSelectionRow.ForeColor = Tema.KoyuMetin;
     }
 
+    /// <summary>Aşı durumunun etiket renkleri: Gecikti mercan, Yaklaşıyor sarı, Güncel nane (aşı listesi ve hasta kartı).</summary>
+    public static (Color Zemin, Color Yazi) AsiDurumRenkleri(AsiDurumu durum) => durum switch
+    {
+        AsiDurumu.Gecikti => (Color.FromArgb(253, 228, 224), Tema.Mercan),
+        AsiDurumu.Yaklasiyor => (Color.FromArgb(255, 241, 204), Color.FromArgb(138, 90, 0)),
+        _ => (Color.FromArgb(221, 247, 240), Color.FromArgb(16, 135, 107)),
+    };
+
     /// <summary>Hayvan türüne göre simge kutusunun açık zemini ve simge rengi.</summary>
     public static (Color Zemin, Color Simge) TurRenkleri(HayvanTuru tur) => tur switch
     {

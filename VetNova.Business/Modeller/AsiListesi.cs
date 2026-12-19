@@ -7,6 +7,7 @@ public class AsiListesiSatiri
 {
     public int AsiKaydiId { get; init; }
     public int HayvanId { get; init; }
+    public int AsiId { get; init; }
     public string HastaAdi { get; init; } = string.Empty;
     public HayvanTuru HastaTuru { get; init; }
     public int SahipId { get; init; }

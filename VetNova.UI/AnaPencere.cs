@@ -54,7 +54,7 @@ public class AnaPencere : XtraForm
             [EkranTuru.Hastalar] = () => new HastalarEkrani(),
             [EkranTuru.Takvim] = () => new TakvimEkrani(),
             [EkranTuru.Muayene] = () => new MuayeneEkrani(),
-            [EkranTuru.Asilar] = () => new HazirlaniyorEkrani("Aşılar ve hatırlatmalar", "Aşısı yaklaşan hayvanlar ve sahiplerine hatırlatma mesajları burada olacak."),
+            [EkranTuru.Asilar] = () => new AsilarEkrani(),
             [EkranTuru.Faturalar] = () => new FaturalarEkrani(),
             [EkranTuru.Raporlar] = () => new HazirlaniyorEkrani("Raporlar", "Muayene ve fatura PDF raporları burada olacak."),
         });

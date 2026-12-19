@@ -49,9 +49,22 @@ public class AsiListesiTestleri : VeritabaniTestiTemeli
         Assert.Equal([AsiDurumu.Gecikti, AsiDurumu.Yaklasiyor, AsiDurumu.Guncel], satirlar.Select(s => s.Durum));
         Assert.Equal(-35, satirlar[0].KalanGun);
 
-        var yaklasan = Assert.Single(_asilar.ListeGetir("Listehasta Filtre", AsiDurumu.Yaklasiyor).Satirlar);
+        var yaklasan = Assert.Single(_asilar.ListeGetir("Listehasta Filtre", [AsiDurumu.Yaklasiyor]).Satirlar);
         Assert.Equal("İç parazit uygulaması", yaklasan.AsiAdi);
         Assert.Equal("Yaklaşıyor", yaklasan.DurumAdi);
+    }
+
+    [Fact]
+    public void Geciken_ve_yaklasanlar_birlikte_suzulebilir_ve_eski_tarih_once_gelir()
+    {
+        HastaOlustur("Ikili");
+
+        var satirlar = _asilar.ListeGetir(null, [AsiDurumu.Gecikti, AsiDurumu.Yaklasiyor]).Satirlar;
+
+        Assert.DoesNotContain(satirlar, s => s.Durum == AsiDurumu.Guncel);
+        Assert.Contains(satirlar, s => s.Durum == AsiDurumu.Gecikti);
+        Assert.Contains(satirlar, s => s.Durum == AsiDurumu.Yaklasiyor);
+        Assert.Equal(satirlar.OrderBy(s => s.Durum).ThenBy(s => s.SonrakiTarih).Select(s => s.AsiKaydiId), satirlar.Select(s => s.AsiKaydiId));
     }
 
     [Fact]
@@ -60,7 +73,7 @@ public class AsiListesiTestleri : VeritabaniTestiTemeli
         HastaOlustur("Sayi");
 
         var tumu = _asilar.ListeGetir();
-        var suzulmus = _asilar.ListeGetir("Listehasta Sayi", AsiDurumu.Gecikti);
+        var suzulmus = _asilar.ListeGetir("Listehasta Sayi", [AsiDurumu.Gecikti]);
         var pano = new OzetServisi(Fabrika).PanoyuGetir();
 
         Assert.Equal(tumu.Sayilar, suzulmus.Sayilar);

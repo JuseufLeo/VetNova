@@ -66,8 +66,9 @@ public class AsiServisi : BaseServis<Asi>
     /// Aşılar ekranının listesi: her hayvan + aşı için en son kayıt; önce gecikenler, sonra yaklaşanlar.
     /// Arama hasta, sahip ve aşı adında yapılır.
     /// </summary>
+    /// <param name="durumlar">Gösterilecek durumlar; verilmezse ya da boşsa hepsi.</param>
     /// <param name="bugun">Testler "bugün"ü sabitleyebilsin diye; verilmezse gerçek bugün.</param>
-    public AsiListesi ListeGetir(string? aranan = null, AsiDurumu? durum = null, DateTime? bugun = null)
+    public AsiListesi ListeGetir(string? aranan = null, IReadOnlyCollection<AsiDurumu>? durumlar = null, DateTime? bugun = null)
         => Calistir(db =>
         {
             var gun = (bugun ?? DateTime.Today).Date;
@@ -80,6 +81,7 @@ public class AsiServisi : BaseServis<Asi>
             {
                 AsiKaydiId = a.Id,
                 HayvanId = a.HayvanId,
+                AsiId = a.AsiId,
                 HastaAdi = a.Hayvan.Ad,
                 HastaTuru = a.Hayvan.Tur,
                 SahipId = a.Hayvan.SahipId,
@@ -97,7 +99,7 @@ public class AsiServisi : BaseServis<Asi>
             {
                 Sayilar = Enum.GetValues<AsiDurumu>().ToDictionary(d => d, d => hepsi.Count(s => s.Durum == d)),
                 Satirlar = hepsi
-                    .Where(s => durum is null || s.Durum == durum)
+                    .Where(s => durumlar is null or { Count: 0 } || durumlar.Contains(s.Durum))
                     .Where(s => metin.Length == 0 || new[] { s.HastaAdi, s.SahipAdi, s.AsiAdi }.Any(a => Kucult(a).Contains(metin)))
                     .OrderBy(s => s.Durum).ThenBy(s => s.SonrakiTarih ?? DateTime.MaxValue).ThenBy(s => s.HastaAdi)
                     .ToList(),
