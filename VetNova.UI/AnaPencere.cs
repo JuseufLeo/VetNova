@@ -24,6 +24,8 @@ public class AnaPencere : XtraForm
     private const int SimgeBoyutu = 26;
     private readonly ToolTip _avatarIpucu = new();
     private readonly CancellationTokenSource _kapanis = new();
+    private bool _kapanisSuruyor;
+    private bool _kaydedipKapat;
     private readonly PictureBox _avatar = new()
     {
         SizeMode = PictureBoxSizeMode.CenterImage,
@@ -70,10 +72,20 @@ public class AnaPencere : XtraForm
         };
         FormClosing += (_, e) =>
         {
-            if (KapanisiOnayla())
+            // Kaydedilmemiş yazı varsa kapanış durdurulur, yazılar kaydedilir ve gerekirse sorulur; sonra yeniden kapatılır.
+            if (_ekranlar.KaydedilmemisEkranlar().Count > 0 && !_kaydedipKapat)
+            {
+                e.Cancel = true;
+                if (!_kapanisSuruyor)
+                    BeginInvoke(async () => await KaydedipKapatAsync());
+            }
+            else if (KapanisiOnayla())
                 _kapanis.Cancel(); // Arka plandaki hazırlık dursun
             else
+            {
                 e.Cancel = true;
+                _kaydedipKapat = false;
+            }
         };
 
         Shown += (_, _) => Olcum.Isaretle("pencere");
@@ -117,6 +129,33 @@ public class AnaPencere : XtraForm
 
     private void EnKucukBoyutuGuncelle()
         => MinimumSize = PencereBoyutu.Sigdir(PencereBoyutu.TasarimEnKucuk, Screen.FromControl(this).WorkingArea.Size);
+
+    /// <summary>Kaydedilmemiş yazıları kaydeder; geçersiz değer varsa sorar. Kullanıcı vazgeçerse o ekran açık kalır.</summary>
+    private async Task KaydedipKapatAsync()
+    {
+        _kapanisSuruyor = true;
+        try
+        {
+            foreach (var (tur, ekran) in _ekranlar.KaydedilmemisEkranlar())
+            {
+                if (await ekran.AyrilabilirMiAsync(yazilarKaybolur: true))
+                    continue;
+                if (_ekranlar.Gecerli != tur)
+                    await GosterAsync(tur);
+                return;
+            }
+            _kaydedipKapat = true; // Kalanlar soruldu; ikinci kapanışta yeniden sorulmaz
+            Close();
+        }
+        catch (Exception hata)
+        {
+            Program.HataGoster(hata);
+        }
+        finally
+        {
+            _kapanisSuruyor = false;
+        }
+    }
 
     /// <summary>
     /// Kapanmadan önce ekranlara kaybolacak yazı olup olmadığı sorulur. Varsa kullanıcı onaylamadan pencere kapanmaz;
@@ -175,15 +214,20 @@ public class AnaPencere : XtraForm
     internal void AnaEkraniKur() => _ekranlar.Kur(EkranTuru.AnaEkran);
 
     /// <summary>Başka ekranlar da (ör. ana ekrandaki "Muayeneyi başlat") ekran değiştirmek için bunu çağırır.</summary>
-    public async Task GosterAsync(EkranTuru tur)
+    /// <returns>Kullanıcı şu anki ekranda kalmayı seçtiyse (geçersiz değer uyarısı) false.</returns>
+    public async Task<bool> GosterAsync(EkranTuru tur)
     {
         try
         {
-            await _ekranlar.GosterAsync(tur);
+            if (await _ekranlar.GosterAsync(tur))
+                return true;
+            MenuSeciminiGuncelle(); // Ekran değişmedi: tıklanan menü öğesi seçili kalmasın
+            return false;
         }
         catch (Exception hata)
         {
             Program.HataGoster(hata);
+            return _ekranlar.Gecerli == tur;
         }
     }
 
@@ -193,7 +237,8 @@ public class AnaPencere : XtraForm
     /// </summary>
     public async Task RandevuVerAsync(int? hayvanId = null)
     {
-        await GosterAsync(EkranTuru.Takvim);
+        if (!await GosterAsync(EkranTuru.Takvim))
+            return;
         Refresh(); // Form açılmadan önce takvim çizilsin (arkada eski ekran görünmesin)
         if (_ekranlar.Getir(EkranTuru.Takvim) is TakvimEkrani takvim)
             await takvim.YeniRandevuAsync(hayvanId);
@@ -205,7 +250,8 @@ public class AnaPencere : XtraForm
     /// </summary>
     public async Task MuayeneAcAsync(int? randevuId = null, int? hayvanId = null)
     {
-        await GosterAsync(EkranTuru.Muayene);
+        if (!await GosterAsync(EkranTuru.Muayene))
+            return;
         if (_ekranlar.Getir(EkranTuru.Muayene) is not MuayeneEkrani muayene)
             return;
         if (randevuId is not null)
@@ -240,7 +286,8 @@ public class AnaPencere : XtraForm
     /// <summary>Hastalar ekranına geçip hastanın kartını açar (muayene ekranındaki "Tüm geçmiş").</summary>
     public async Task HastaKartiniAcAsync(int hayvanId)
     {
-        await GosterAsync(EkranTuru.Hastalar);
+        if (!await GosterAsync(EkranTuru.Hastalar))
+            return;
         if (_ekranlar.Getir(EkranTuru.Hastalar) is HastalarEkrani hastalar)
             await hastalar.KartiAcAsync(hayvanId);
     }

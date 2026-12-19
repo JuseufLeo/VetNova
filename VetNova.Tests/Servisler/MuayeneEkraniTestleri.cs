@@ -80,6 +80,27 @@ public class MuayeneEkraniTestleri : VeritabaniTestiTemeli
     }
 
     [Fact]
+    public void Gecersiz_degerler_atlanir_digerleri_kaydedilir()
+    {
+        var acik = _muayeneler.AcilMuayeneBaslat(HayvanId("Karamel"), DrAhmet, "Kontrol");
+        _muayeneler.FormuKaydet(acik.Id, new MuayeneFormu { VeterinerId = DrAhmet, Ates = 38.5m, Kilo = 5.2m, Nabiz = 120, Solunum = 25 });
+
+        // Ateş aralık dışı, kilo sütuna sığmıyor, nabız ekranda sayı değil ("abc"): üçünün de eski değeri kalmalı.
+        var hatalar = _muayeneler.GecerliOlanlariKaydet(acik.Id, new MuayeneFormu
+        {
+            VeterinerId = DrElif, Sikayet = "Öksürük", HekimNotu = "uzun not", Tani = "Bronşit", Tedavi = "İstirahat",
+            Ates = 52m, Kilo = 99999m, Solunum = 30,
+        }, ["Nabız"]);
+
+        Assert.Equal(["Ateş", "Kilo"], hatalar.Select(h => h.AlanAdi));
+        var m = _muayeneler.DetayGetir(acik.Id);
+        Assert.Equal(("Öksürük", "uzun not", "Bronşit", "İstirahat"), (m.Sikayet, m.HekimNotu, m.Tani, m.Tedavi));
+        Assert.Equal((38.5m, 5.2m, 120, 30), (m.Ates, m.Kilo, m.Nabiz, m.Solunum));
+        Assert.Equal(DrElif, m.VeterinerId);
+        Assert.Equal(5.2m, m.Hayvan.Kilo);
+    }
+
+    [Fact]
     public void Mia_demosunda_tekrarlayan_sikayet_ve_amoksisilin_alerji_uyarisi_cikar()
     {
         var acik = _muayeneler.AcilMuayeneBaslat(HayvanId("Mia"), DrAhmet, "Yine kusuyor, gastrit kontrolü");

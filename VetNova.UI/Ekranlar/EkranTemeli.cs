@@ -30,4 +30,14 @@ public abstract class EkranTemeli : XtraUserControl
     /// Varsayılan: null. Kaydedilmemiş yazı tutan ekranlar bunu ezer.
     /// </summary>
     public virtual string? KapanisUyarisi => null;
+
+    /// <summary>Ekranda henüz kaydedilmemiş bir değişiklik var mı?</summary>
+    public virtual bool KaydedilmemisVar => false;
+
+    /// <summary>
+    /// Başka ekrana geçmeden ve uygulama kapanmadan önce çağrılır. Ekran kaydedebildiğini kaydeder; kaydedilemeyen bir şey
+    /// varsa kullanıcıya sorar. Kullanıcı kalmak isterse false döner. Varsayılan: sormadan true.
+    /// </summary>
+    /// <param name="yazilarKaybolur">Uygulama kapanıyor ya da ekrandaki yazıların yerine başka kayıt gelecek.</param>
+    public virtual Task<bool> AyrilabilirMiAsync(bool yazilarKaybolur) => Task.FromResult(true);
 }

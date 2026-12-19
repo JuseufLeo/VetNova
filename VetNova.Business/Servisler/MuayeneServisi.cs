@@ -118,6 +118,58 @@ public class MuayeneServisi : BaseServis<Muayene>
             db.SaveChanges();
         });
 
+    /// <summary>
+    /// Alanları tek tek kaydeder: kurala uymayan değer atlanır (eski hali kalır), diğerleri kaydedilir. Otomatik kayıtta ve
+    /// ekrandan çıkarken kullanılır; böylece tek bir hatalı değer yüzünden hekimin yazdıkları kaybolmaz.
+    /// </summary>
+    /// <param name="atlanacaklar">Ekranda sayıya çevrilemeyen alanlar (ör. "Ateş"); bunlara dokunulmaz.</param>
+    /// <returns>Kaydedilemeyen değerlerin uyarıları (hepsi kaydedildiyse boş).</returns>
+    public List<GecersizVeriException> GecerliOlanlariKaydet(int muayeneId, MuayeneFormu form, IReadOnlyCollection<string>? atlanacaklar = null)
+        => Calistir(db =>
+        {
+            var muayene = db.Muayeneler.Include(m => m.Hayvan).FirstOrDefault(m => m.Id == muayeneId) ?? throw Bulunamadi();
+            var hatalar = new List<GecersizVeriException>();
+
+            Dene("Hekim", () =>
+            {
+                if (!db.Veterinerler.Any(v => v.Id == form.VeterinerId))
+                    throw new GecersizVeriException("Hekim", "Lütfen muayeneyi yapan hekimi seçin.");
+                muayene.VeterinerId = form.VeterinerId;
+            });
+            Dene("Şikayet", () => muayene.Sikayet = Temiz(form.Sikayet));
+            Dene("Hekim notu", () => muayene.HekimNotu = Temiz(form.HekimNotu));
+            Dene("Tanı", () => muayene.Tani = Temiz(form.Tani));
+            Dene("Tedavi", () => muayene.Tedavi = Temiz(form.Tedavi));
+            Dene("Ateş", () => muayene.Ates = form.Ates);
+            Dene("Nabız", () => muayene.Nabiz = form.Nabiz);
+            Dene("Solunum", () => muayene.Solunum = form.Solunum);
+            Dene("Kilo", () =>
+            {
+                muayene.Kilo = form.Kilo;
+                if (form.Kilo is { } kilo)
+                    muayene.Hayvan.Kilo = kilo;
+            });
+            return hatalar;
+
+            void Dene(string alan, Action ata)
+            {
+                if (atlanacaklar?.Contains(alan) == true)
+                    return;
+                try
+                {
+                    ata();
+                    db.SaveChanges();
+                }
+                catch (GecersizVeriException hata)
+                {
+                    hatalar.Add(hata);
+                    // Yarım kalan değişiklik geri alınır ki sonraki alanların kaydını engellemesin.
+                    foreach (var kayit in db.ChangeTracker.Entries().Where(k => k.State == EntityState.Modified))
+                        kayit.CurrentValues.SetValues(kayit.OriginalValues);
+                }
+            }
+        });
+
     private static string? Temiz(string? metin) => string.IsNullOrWhiteSpace(metin) ? null : metin.Trim();
 
     // ---------- Okuma ----------

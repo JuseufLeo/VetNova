@@ -73,6 +73,8 @@ public class VitalKutusu : YuvarlakPanel
     public void DegeriYaz(decimal? deger)
         => _deger.Text = deger?.ToString(_tamSayi ? "0" : "0.##", Turkce) ?? string.Empty;
 
+    public void Odaklan() => _deger.Focus();
+
     public void DurumuYaz(string? durum) => _durum.Text = string.IsNullOrEmpty(durum) ? " " : durum;
 }
 

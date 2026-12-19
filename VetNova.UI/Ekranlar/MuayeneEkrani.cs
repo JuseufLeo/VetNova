@@ -48,6 +48,8 @@ public class MuayeneEkrani : EkranTemeli
     private readonly SemaphoreSlim _kayitKilidi = new(1, 1);
     private bool _dolduruluyor;
     private bool _degisti;
+    private bool _ayrilmaSoruluyor;
+    private List<GecersizVeriException> _gecersizler = new(); // Son otomatik kayıtta atlanan değerler
 
     // ----- Üst şerit -----
     private readonly TableLayoutPanel _kok = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Tema.Zemin, Margin = new Padding(0) };
@@ -179,8 +181,8 @@ public class MuayeneEkrani : EkranTemeli
 
     private async Task AcAsync(Func<int> acici)
     {
-        if (_degisti)
-            await KaydetAsync(sessiz: true);
+        if (!await AyrilabilirMiAsync(yazilarKaybolur: true))
+            return;
         try
         {
             var id = await Task.Run(acici);
@@ -339,22 +341,85 @@ public class MuayeneEkrani : EkranTemeli
 
     // ================= Kaydetme =================
 
-    private MuayeneFormu FormuOku() => new()
+    /// <param name="okunamayanlar">Verilirse sayı olmayan değerler hata fırlatmaz, bu listeye eklenir (kutu boş sayılır).</param>
+    private MuayeneFormu FormuOku(List<GecersizVeriException>? okunamayanlar = null)
     {
-        VeterinerId = _hekim.EditValue is int hekimId ? hekimId : 0,
-        Sikayet = _sikayet.Text,
-        HekimNotu = _hekimNotu.Text,
-        Tani = _tani.Text,
-        Tedavi = _tedavi.Text,
-        Kilo = _kilo.Deger("Kilo"),
-        Ates = _ates.Deger("Ateş"),
-        Nabiz = (int?)_nabiz.Deger("Nabız"),
-        Solunum = (int?)_solunum.Deger("Solunum"),
-    };
+        return new()
+        {
+            VeterinerId = _hekim.EditValue is int hekimId ? hekimId : 0,
+            Sikayet = _sikayet.Text,
+            HekimNotu = _hekimNotu.Text,
+            Tani = _tani.Text,
+            Tedavi = _tedavi.Text,
+            Kilo = Oku(_kilo, "Kilo"),
+            Ates = Oku(_ates, "Ateş"),
+            Nabiz = (int?)Oku(_nabiz, "Nabız"),
+            Solunum = (int?)Oku(_solunum, "Solunum"),
+        };
+
+        decimal? Oku(VitalKutusu kutu, string alan)
+        {
+            try
+            {
+                return kutu.Deger(alan);
+            }
+            catch (GecersizVeriException hata) when (okunamayanlar is not null)
+            {
+                okunamayanlar.Add(hata);
+                return null;
+            }
+        }
+    }
+
+    /// <summary>Süren bir kayıt da sayılır: sonucu (geçersiz değer var mı) henüz belli değildir.</summary>
+    public override bool KaydedilmemisVar => _muayeneId is not null && (_degisti || _kayitKilidi.CurrentCount == 0);
 
     /// <summary>
-    /// Formu kaydeder. <paramref name="sessiz"/>: otomatik kayıtta hata penceresi açılmaz, nedeni üst şeritte yazılır.
-    /// Kaydedildiyse true döner (butonlar kayıt başarılıysa devam eder).
+    /// Ekrandan çıkmadan önce yazılanları hemen kaydeder. Geçersiz bir değer (ör. ateş 52) varsa yalnızca o kaydedilmez
+    /// ve kullanıcıya sorulur: düzeltmek için kalabilir ya da değeri bırakıp çıkabilir.
+    /// </summary>
+    public override async Task<bool> AyrilabilirMiAsync(bool yazilarKaybolur)
+    {
+        if (!KaydedilmemisVar)
+            return true;
+        if (_ayrilmaSoruluyor)
+            return false; // Soru zaten ekranda
+        _ayrilmaSoruluyor = true;
+        try
+        {
+            if (await KaydetAsync(sessiz: true))
+                return true;
+
+            if (_gecersizler.Count == 0) // Veritabanına yazılamadı: ekran açık kaldıkça yazılar durur, kapanırsa kaybolur
+                return !yazilarKaybolur || Onayla(FindForm(),
+                    "Muayenede yazdıklarınız kaydedilemedi. Devam ederseniz silinir.\n\nYine de devam edilsin mi?");
+
+            if (Onayla(FindForm(), string.Join("\n", _gecersizler.Select(h => h.Message)) +
+                    "\n\nBu değer kaydedilmedi; diğer yazdıklarınız kaydedildi.\n\nDeğeri düzeltmeden çıkılsın mı?"))
+            {
+                _degisti = false; // Geçersiz değer bırakılır; ekran yeniden açılınca kayıtlı hali okunur
+                return true;
+            }
+            (_gecersizler[0].AlanAdi switch
+            {
+                "Kilo" => _kilo,
+                "Ateş" => _ates,
+                "Nabız" => _nabiz,
+                "Solunum" => _solunum,
+                _ => null,
+            })?.Odaklan();
+            return false;
+        }
+        finally
+        {
+            _ayrilmaSoruluyor = false;
+        }
+    }
+
+    /// <summary>
+    /// Formu kaydeder. <paramref name="sessiz"/>: otomatik kayıtta hata penceresi açılmaz, nedeni üst şeritte yazılır;
+    /// geçersiz bir değer varsa yalnızca o atlanır, diğerleri kaydedilir.
+    /// Her şey kaydedildiyse true döner (butonlar kayıt başarılıysa devam eder).
     /// </summary>
     private async Task<bool> KaydetAsync(bool sessiz)
     {
@@ -364,15 +429,31 @@ public class MuayeneEkrani : EkranTemeli
         await _kayitKilidi.WaitAsync();
         try
         {
-            var form = FormuOku();
+            var okunamayanlar = new List<GecersizVeriException>();
+            var form = FormuOku(sessiz ? okunamayanlar : null);
             KayitDurumu("Kaydediliyor…", Tema.GriMetin);
-            await Task.Run(() => _muayeneler.FormuKaydet(id, form));
-            _degisti = false;
+            _degisti = false; // Kayıt sürerken yazılan olursa yeniden true olur
+            if (sessiz)
+            {
+                var atlanacaklar = okunamayanlar.Select(h => h.AlanAdi!).ToList();
+                var reddedilenler = await Task.Run(() => _muayeneler.GecerliOlanlariKaydet(id, form, atlanacaklar));
+                _gecersizler = [.. okunamayanlar, .. reddedilenler];
+                if (_gecersizler.Count > 0)
+                {
+                    _degisti = true;
+                    KayitDurumu("⚠  " + _gecersizler[0].Message, Tema.Mercan);
+                    return false;
+                }
+            }
+            else
+                await Task.Run(() => _muayeneler.FormuKaydet(id, form));
             KayitDurumu($"●  Kaydedildi {DateTime.Now:HH:mm}", Color.FromArgb(16, 135, 107));
             return true;
         }
         catch (Exception hata)
         {
+            _degisti = true;
+            _gecersizler.Clear();
             KayitDurumu("⚠  " + (hata is GecersizVeriException ? hata.Message : "Kaydedilemedi, tekrar denenecek."), Tema.Mercan);
             if (sessiz)
                 HataGunlugu.Yaz(hata);

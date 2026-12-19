@@ -45,8 +45,16 @@ public class EkranYoneticisi
     /// <summary>Ekran değiştiğinde (ör. pencere başlığını ve menü seçimini güncellemek için). Veri yenilenmeden önce çağrılır.</summary>
     public event Action<EkranTemeli>? EkranDegisti;
 
-    public async Task GosterAsync(EkranTuru tur)
+    /// <summary>Kaydedilmemiş değişikliği olan ekranlar (kapanmadan önce kaydedilsin diye).</summary>
+    public List<(EkranTuru Tur, EkranTemeli Ekran)> KaydedilmemisEkranlar()
+        => _acilanlar.Where(e => e.Value.KaydedilmemisVar).Select(e => (e.Key, e.Value)).ToList();
+
+    /// <summary>Ekranı gösterir. Kullanıcı şu anki ekrandan ayrılmak istemezse (geçersiz değer uyarısı) false döner.</summary>
+    public async Task<bool> GosterAsync(EkranTuru tur)
     {
+        if (Gecerli is { } onceki && onceki != tur && !await _acilanlar[onceki].AyrilabilirMiAsync(yazilarKaybolur: false))
+            return false;
+
         var ekran = _acilanlar.GetValueOrDefault(tur) ?? Olustur(tur);
 
         // Yeni ekran öne alınır, diğerleri gizlenir (kapatılmaz; geri dönünce bekleme olmaz).
@@ -59,6 +67,7 @@ public class EkranYoneticisi
         Gecerli = tur;
         EkranDegisti?.Invoke(ekran);
         await ekran.YenileAsync(); // Her gösterimde veri yeniden okunur (başka ekranda yapılan değişiklikler görünsün)
+        return true;
     }
 
     /// <summary>Ekran henüz yoksa verisiz olarak oluşturur (gizli). Verisi ilk gösterimde okunur.</summary>
