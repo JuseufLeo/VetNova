@@ -438,3 +438,4 @@ secrets.json
 # Performans ölçümü: ölçüm modunu açan dosya ve sonuçlar (yerel, GitHub'a gitmez)
 olcum.ac
 olcum-sonuclari*.txt
+olcum-istatistik-*.png

@@ -70,6 +70,8 @@ internal static class OlcumSenaryosu
     /// Deneme senaryoları:
     /// test-kapat: ekran verisi arka planda yüklenirken ve hazırlık sürerken pencere hemen kapatılır.
     /// test-gecis: menüde art arda hızlı tıklama; sonunda görünen ekran, menü seçimi ve tek görünür ekran kontrol edilir.
+    /// test-istatistik: dönem düğmelerine art arda basılır; ekrandaki verinin son basılan dönem olduğu, Faturalar toplamıyla
+    /// tuttuğu ve boş dönemde grafik yerine yazı çıktığı kontrol edilir. Ekran resimleri programın klasörüne kaydedilir.
     /// test-randevu: bugüne randevu eklenir, ana ekrana dönülünce sayının arttığı kontrol edilir; randevu silinir.
     /// </summary>
     private static async Task DenemeAsync(AnaPencere pencere, string etiket)
@@ -98,6 +100,10 @@ internal static class OlcumSenaryosu
                 var (gecerli, menu, gorunen) = pencere.EkranDurumu();
                 var beklenen = Sira[23 % Sira.Length];
                 ek.Add($"gecis={(gecerli == beklenen && menu == beklenen && gorunen == 1 ? "TAMAM" : "HATA")} gecerli={gecerli} menu={menu} gorunen={gorunen}");
+            }
+            else if (etiket.StartsWith("test-istatistik"))
+            {
+                await IstatistikDenemesiAsync(pencere, ek);
             }
             else if (etiket.StartsWith("test-yedek"))
             {
@@ -165,6 +171,80 @@ internal static class OlcumSenaryosu
         Olcum.Yaz(string.Join(" ", ek));
         pencere.Close();
     }
+
+    private static async Task IstatistikDenemesiAsync(AnaPencere pencere, List<string> ek)
+    {
+        await pencere.GosterAsync(EkranTuru.Istatistikler);
+        var ekran = (IstatistikEkrani)pencere.Ekran(EkranTuru.Istatistikler)!;
+        var donemler = Enum.GetValues<VetNova.Business.IstatistikDonemi>();
+
+        void ResimKaydet(string ad)
+        {
+            pencere.Refresh();
+            using var resim = new Bitmap(pencere.Width, pencere.Height);
+            pencere.DrawToBitmap(resim, new Rectangle(Point.Empty, resim.Size));
+            resim.Save(Path.Combine(AppContext.BaseDirectory, $"olcum-istatistik-{ad}.png"));
+        }
+
+        // 1) Hızlı tıklama: önceki yükleme bitmeden yeni dönem. Son basılan dönem ekranda kalmalı.
+        Olcum.DonmayiSifirla();
+        foreach (var son in donemler)
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                Tikla(ekran.DonemDugmesi(donemler[i % 3]));
+                await Task.Delay(i % 4 == 0 ? 0 : 25);
+            }
+            Tikla(ekran.DonemDugmesi(son));
+            await Task.Delay(1500);
+            bool tamam = ekran.SeciliDonem == son && ekran.Gosterilen?.Donem == son && !ekran.GrafiklerBos;
+
+            // 2) Ekrandaki tutar, Faturalar listesinin aynı tarih filtresindeki toplamıyla aynı mı?
+            var filtre = son switch
+            {
+                VetNova.Business.IstatistikDonemi.BuAy => VetNova.Business.FaturaTarihAraligi.BuAy,
+                VetNova.Business.IstatistikDonemi.Son3Ay => VetNova.Business.FaturaTarihAraligi.Son3Ay,
+                _ => VetNova.Business.FaturaTarihAraligi.BuYil,
+            };
+            var liste = VetNova.Business.FaturaListeToplami.Hesapla(new VetNova.Business.FaturaServisi().Ara(filtre));
+            bool tutar = ekran.Gosterilen is { } o && (o.FaturaSayisi, o.Kesilen.Simdiki, o.Odenen.Simdiki) == (liste.Sayi, liste.Toplam, liste.Odenen);
+            ek.Add($"{son}: hizli={(tamam ? "TAMAM" : "HATA")} faturalar={(tutar ? "TAMAM" : "HATA")} ({liste.Sayi} fatura, {liste.Toplam:0.##}/{liste.Odenen:0.##})");
+            ResimKaydet(son.ToString());
+        }
+        ek.Add($"donma={Olcum.EnUzunDonma:0}ms");
+
+        // 3) Boş dönem, sonra normale dönüş.
+        ekran.DenemeBugunu = new DateTime(2010, 6, 15);
+        await ekran.YenileAsync();
+        ek.Add($"bos={(ekran.GrafiklerBos ? "TAMAM" : "HATA")}");
+        ResimKaydet("Bos");
+        ekran.DenemeBugunu = null;
+        await ekran.YenileAsync();
+        ek.Add($"geri={(!ekran.GrafiklerBos ? "TAMAM" : "HATA")}");
+
+        // 4) Küçük pencere ve ana ekran görünümü.
+        Tikla(ekran.DonemDugmesi(VetNova.Business.IstatistikDonemi.Son3Ay));
+        pencere.Size = new Size(1280, 720);
+        await Task.Delay(800);
+        ResimKaydet("Kucuk");
+        pencere.Size = new Size(1440, 900);
+        await pencere.GosterAsync(EkranTuru.Faturalar);
+        ResimKaydet("Faturalar");
+        await pencere.GosterAsync(EkranTuru.AnaEkran);
+        ResimKaydet("AnaEkran");
+    }
+
+    /// <summary>Kontrolün ortasına gerçek fare basma/bırakma iletisi gönderir; kullanıcının tıklamasıyla aynı koddan geçer.</summary>
+    private static void Tikla(Control kontrol)
+    {
+        const int SolBas = 0x0201, SolBirak = 0x0202;
+        nint konum = (kontrol.Height / 2 << 16) | (kontrol.Width / 2);
+        SendMessage(kontrol.Handle, SolBas, 1, konum);
+        SendMessage(kontrol.Handle, SolBirak, 0, konum);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern nint SendMessage(nint pencere, int ileti, nint w, nint l);
 
     private static string Kisa(EkranTuru tur) => tur switch
     {
