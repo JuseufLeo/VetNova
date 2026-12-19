@@ -175,6 +175,7 @@ public partial class AsilarEkrani
     /// <summary>Paneli şu anki duruma göre çizer: seçim yok / hazır değil / yapay zeka yazıyor / taslak var.</summary>
     private void PaneliGoster()
     {
+        _gorunum.Invalidate(); // Seçili satırın rengi
         _panelBos.Visible = _secili is null;
         _panel.Visible = _secili is not null;
         if (_secili is not { } satir)

@@ -56,7 +56,7 @@ public partial class AsilarEkrani : EkranTemeli
     private int _listeYuklemeNo;
     private int? _secilecekId;
     private AsiListesiSatiri? _secili;
-    private bool _listeDolduruluyor, _filtreSessiz, _kayitAciliyor;
+    private bool _listeDolduruluyor, _filtreSessiz, _kayitAciliyor, _secimBekliyor;
 
     public AsilarEkrani()
     {
@@ -170,6 +170,27 @@ public partial class AsilarEkrani : EkranTemeli
             _secili = null;
     }
 
+    private void SecimiIsle()
+    {
+        if (_listeDolduruluyor || _secimBekliyor || !IsHandleCreated)
+            return;
+        _secimBekliyor = true;
+        BeginInvoke(() =>
+        {
+            try
+            {
+                SatirDegisti();
+            }
+            finally
+            {
+                _secimBekliyor = false;
+            }
+        });
+    }
+
+    private bool SeciliMi(int satirNo)
+        => _secili is not null && (_gorunum.GetRow(satirNo) as AsiListesiSatiri)?.AsiKaydiId == _secili.AsiKaydiId;
+
     /// <summary>
     /// Listede başka satır seçildi. Panelde düzenlenmiş ama onaylanmamış metin varsa önce sorulur;
     /// "Hayır" denirse seçim eski satıra döner. Yapay zeka yazıyorsa istek iptal edilir.
@@ -258,8 +279,7 @@ public partial class AsilarEkrani : EkranTemeli
             if (e.KeyCode != Keys.Down)
                 return;
             _tablo.Focus();
-            if (_gorunum.FocusedRowHandle < 0 && _gorunum.RowCount > 0)
-                _gorunum.FocusedRowHandle = 0;
+            SecimiIsle(); // Henüz seçim yoksa ilk satır seçilsin
             e.Handled = true;
         };
 
@@ -326,10 +346,19 @@ public partial class AsilarEkrani : EkranTemeli
                 e.DisplayText = "—";
         };
         // Soru penceresi tablonun tıklama işleminin ortasında açılmasın diye değişiklik hemen ardından işlenir.
-        _gorunum.FocusedRowChanged += (_, _) =>
+        _gorunum.FocusedRowChanged += (_, _) => SecimiIsle();
+        _gorunum.RowClick += (_, _) => SecimiIsle(); // İmleç zaten o satırdaysa FocusedRowChanged gelmez
+
+        // Tablo, seçim yokken de imleci ilk satırda tutar. Renk imlece göre değil, paneldeki kayda göre verilir.
+        _gorunum.OptionsSelection.EnableAppearanceFocusedRow = false;
+        _gorunum.OptionsSelection.EnableAppearanceHideSelection = false;
+        _gorunum.RowStyle += (_, e) =>
         {
-            if (!_listeDolduruluyor && IsHandleCreated)
-                BeginInvoke(SatirDegisti);
+            if (SeciliMi(e.RowHandle))
+            {
+                e.Appearance.BackColor = SeciliSatir;
+                e.HighPriority = true;
+            }
         };
 
         _bosMesaj.BackColor = Color.White;
@@ -362,7 +391,7 @@ public partial class AsilarEkrani : EkranTemeli
             || e.Column.FieldName is not (nameof(AsiListesiSatiri.HastaAdi) or nameof(AsiListesiSatiri.DurumAdi)))
             return;
 
-        using var firca = new SolidBrush(e.RowHandle == _gorunum.FocusedRowHandle ? SeciliSatir : Color.White);
+        using var firca = new SolidBrush(SeciliMi(e.RowHandle) ? SeciliSatir : Color.White);
         e.Graphics.FillRectangle(firca, e.Bounds);
         if (e.Column.FieldName == nameof(AsiListesiSatiri.HastaAdi))
         {
