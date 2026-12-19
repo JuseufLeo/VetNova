@@ -283,6 +283,8 @@ public abstract class TanimListesiGorunumu<TSatir> : XtraUserControl, ITanimGoru
         var sutun = new GridColumn { FieldName = alan, Caption = baslik, Visible = true, Width = genislik, MinWidth = 50 };
         sutun.AppearanceCell.TextOptions.HAlignment = hiza;
         sutun.AppearanceHeader.TextOptions.HAlignment = hiza;
+        // DevExpress hizayı ancak bu seçenek açıkken uygular; başlık ile rakamlar aynı hizada dursun.
+        sutun.AppearanceCell.Options.UseTextOptions = sutun.AppearanceHeader.Options.UseTextOptions = hiza != HorzAlignment.Default;
         return sutun;
     }
 
