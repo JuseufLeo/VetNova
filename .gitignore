@@ -439,3 +439,7 @@ secrets.json
 olcum.ac
 olcum-sonuclari*.txt
 olcum-istatistik-*.png
+
+# Kurulum dosyası ve ara çıktıları (setup.exe GitHub'a yüklenmez)
+kurulum/cikti/
+VetNova-Setup*.exe

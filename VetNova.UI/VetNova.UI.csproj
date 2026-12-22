@@ -15,9 +15,10 @@
     <ApplicationIcon>vetnova.ico</ApplicationIcon>
   </PropertyGroup>
 
-  <!-- Yerel ayar dosyası varsa programın çalıştığı klasöre kopyalanır. Dosya GitHub'a yüklenmez (.gitignore). -->
+  <!-- Yerel ayar dosyası varsa programın çalıştığı klasöre kopyalanır. Dosya GitHub'a yüklenmez (.gitignore).
+       Kurulum yayınında (kurulum\SetupOlustur.ps1) kopyalanmaz: gerçek anahtar setup'a girmesin. -->
   <ItemGroup>
-    <None Include="appsettings.Local.json" Condition="Exists('appsettings.Local.json')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="appsettings.Local.json" Condition="Exists('appsettings.Local.json') And '$(KurulumYayini)' != 'true'" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="DevExpress.Win" Version="26.1.7" />
