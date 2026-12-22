@@ -15,7 +15,7 @@
 - **Ana ekran:** sıradaki hasta, bugünün akışı, yaklaşan aşılar, bekleyen ödemeler ve günün özeti.
 - **Akıllı arama:** "geçen ay kusma şikayetiyle gelen kediler" gibi bir cümleyle hasta bulma.
 - **Randevu takvimi:** gün, hafta ve ay görünümü, sürükleyerek taşıma, çakışma kontrolü, boş saat önerisi.
-- **Muayene:** önceki ziyaretler, alerji ve tekrarlayan şikayet uyarıları, kısa nottan düzenli tıbbi kayıt.
+- **Muayene:** bugünün bekleyen hastaları listesi, önceki ziyaretler, alerji ve tekrarlayan şikayet uyarıları, kısa nottan düzenli tıbbi kayıt.
 - **Faturalar:** muayeneden fatura kesme, kısmi ödeme, PDF çıktısı.
 - **Aşılar:** geciken ve yaklaşan aşılar, sahibe hatırlatma metni hazırlama (uygulama mesaj göndermez).
 - **İstatistikler:** bu ay, son 3 ay ve bu yıl için fatura, hasta ve işlem grafikleri.
@@ -265,7 +265,7 @@ powershell -ExecutionPolicy Bypass -File kurulum\SetupOlustur.ps1
 
 ## Testler
 
-Projede **438** otomatik test vardır ve hepsi geçmektedir. Testler için LocalDB ve `appsettings.Local.json` dosyası gerekir. Veritabanı testleri ayrı test veritabanlarında çalışır, uygulamanın verisine dokunmaz.
+Projede **442** otomatik test vardır ve hepsi geçmektedir. Testler için LocalDB ve `appsettings.Local.json` dosyası gerekir. Veritabanı testleri ayrı test veritabanlarında çalışır, uygulamanın verisine dokunmaz.
 
 ```powershell
 dotnet test
