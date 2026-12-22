@@ -246,6 +246,23 @@ Gerekenler: Windows, .NET 10 SDK (veya Visual Studio'nun ".NET masaüstü geliş
 
 **Demo verisi:** İlk açılışta veritabanı `%USERPROFILE%\VetNovaDb.mdf` dosyasında oluşturulur ve örnek kayıtlarla dolar. Verileri bugünün tarihine göre yenilemek için uygulamayı kapatıp `DemoYenile.bat` dosyasına çift tıklayın ve **Evet** deyin. Dikkat: bu işlem eklediğiniz kayıtlar dahil tüm verileri siler.
 
+## Kurulum dosyası (setup.exe)
+
+VetNova normal bir Windows programı gibi de kurulabilir: Türkçe kurulum ekranları, Program Files altına kurulum, masaüstü ve Başlat menüsü kısayolu, Windows ayarlarından kaldırma. Ekran görüntüleri: [docs/kurulum](docs/kurulum).
+
+- .NET ayrıca kurulmaz, setup'ın içindedir. SQL Server Express LocalDB (2019 veya üstü) gerekir; yoksa kurulum uyarır ve [indirme sayfasını](https://www.microsoft.com/download/details.aspx?id=108836) gösterir.
+- Kurulan sürüm kendi veritabanını kullanır: `%LOCALAPPDATA%\VetNova\Veritabani\VetNovaKurulu.mdf`. İlk açılışta örnek kayıtlarla dolar. Kaldırma bu veritabanını silmez.
+- Ayar dosyası API anahtarı içermez: Ollama açık, Gemini yedeği kapalıdır.
+
+Setup'ı kendiniz üretmek için [Inno Setup](https://jrsoftware.org/isinfo.php) 6.7 veya üstü gerekir:
+
+```powershell
+winget install --id JRSoftware.InnoSetup -e
+powershell -ExecutionPolicy Bypass -File kurulum\SetupOlustur.ps1
+```
+
+Çıktı `kurulum\cikti` klasörüne yazılır ve GitHub'a yüklenmez. Betik, setup'ı üretmeden önce bütün dosyalarda API anahtarı arar; bulursa durur. DevExpress'in deneme lisansı yeniden dağıtıma izin vermediği için setup dosyası burada paylaşılmaz.
+
 ## Testler
 
 Projede **438** otomatik test vardır ve hepsi geçmektedir. Testler için LocalDB ve `appsettings.Local.json` dosyası gerekir. Veritabanı testleri ayrı test veritabanlarında çalışır, uygulamanın verisine dokunmaz.

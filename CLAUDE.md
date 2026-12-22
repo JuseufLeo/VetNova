@@ -39,7 +39,7 @@ Sınıflar ve nesneler, kapsülleme (property + doğrulama), kalıtım ve çok b
 - Visual Studio Community 2026 (Insiders sürümü). İş yükleri kurulu: **.NET masaüstü geliştirme**, **Veri depolama ve işleme**.
 - .NET 10 çalışma zamanı kurulu.
 - Veritabanı: **SQL Server Express 2025 LocalDB** kurulu. Bağlantı: `(localdb)\MSSQLLocalDB`, veritabanı adı `VetNovaDb`.
-- GitHub deposu: https://github.com/JuseufLeo/VetNova (şimdilik **gizli**).
+- GitHub deposu: https://github.com/JuseufLeo/VetNova (**herkese açık**; anahtar veya kişisel bilgi commit'leme).
 - **Uygulamayı test etme kuralları:**
   - Uygulamayı `dotnet run` ile ya da Claude'un kendi ortamından başlatma. Her zaman masaüstündeki **VetNova** kısayolunu (demo verisi için **VetNova - Demo verisini yenile** kısayolunu) Gezgin üzerinden aç: `explorer.exe "%USERPROFILE%\Desktop\VetNova.lnk"`.
   - `dotnet test` çalıştırmadan önce VetNova'yı kapat ve iki LocalDB'yi de durdur.
@@ -48,6 +48,9 @@ Sınıflar ve nesneler, kapsülleme (property + doğrulama), kalıtım ve çok b
 - **DevExpress 26.1.7 kurulu** (deneme sürümü, 30 gün; paketler 16.12.2026'da eklendi). Paketler yalnızca `VetNova.UI` projesinde, NuGet'ten iner. Deneme sürümü olduğu için açılışta deneme penceresi, PDF'in altında kırmızı deneme yazısı çıkabilir; bunlar hata değildir.
 - **Ayar dosyası:** `VetNova.UI/appsettings.Local.json` (örneği `appsettings.example.json`). Bağlantı dizesi, klinik bilgisi ve yapay zeka ayarları buradadır. Dosya yoksa uygulama açılışta ne yapılacağını söyleyip kapanır.
 - **Demo verisi:** `DemoYenile.bat` Release derler ve veritabanını silip bugüne göre yeniden kurar (önce onay sorar). Demo günü adımları: `docs/demo-gunu.md`.
+- **Kurulum dosyası:** `kurulum/SetupOlustur.ps1` uygulamayı .NET'i içinde yayınlar, `AnahtarTara.ps1` ile anahtar arar ve `VetNova.iss` (Inno Setup) ile `kurulum/cikti/VetNova-Setup-1.0.0.exe` üretir. `setup.exe` GitHub'a (Releases dahil) yüklenmez.
+  - Kurulan sürümün ayarı `kurulum/appsettings.Kurulum.json`'dur: anahtarsız, ayrı veritabanı (`%LOCALAPPDATA%\VetNova\Veritabani\VetNovaKurulu.mdf`). Aynı bilgisayarda iki sürüm varsa yalnızca `gunun-ozeti.json` ve hata günlüğü ortaktır.
+  - DevExpress deneme lisansı yeniden dağıtımı yasaklar (derlemedeki DX1000 uyarısı).
 - Kullanıcıya gösterilen hataların teknik ayrıntısı `%LOCALAPPDATA%\VetNova\hata-gunlugu.txt` dosyasına yazılır.
 
 ## 4. Mimari
