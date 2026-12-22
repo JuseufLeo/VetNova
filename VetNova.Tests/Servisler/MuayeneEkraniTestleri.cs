@@ -68,6 +68,49 @@ public class MuayeneEkraniTestleri : VeritabaniTestiTemeli
     }
 
     [Fact]
+    public void Bekleyen_listesi_durumu_guncel_gosterir_tamamlanan_ve_iptal_dusurulur()
+    {
+        var gun = DateTime.Today.AddDays(57);
+        var randevu = RandevuVer("Karamel", 57);
+        BekleyenHasta? Satir() => _muayeneler.BekleyenHastalar(gun).SingleOrDefault(b => b.RandevuId == randevu.Id);
+
+        Assert.Equal(("Karamel", "Bekliyor", false), (Satir()!.HastaAdi, Satir()!.DurumAdi, Satir()!.Muayenede));
+        _randevular.DurumDegistir(randevu.Id, RandevuDurumu.Geldi);
+        Assert.Equal("Geldi", Satir()!.DurumAdi);
+
+        var id = _muayeneler.RandevudanAc(randevu.Id);
+        _muayeneler.FormuKaydet(id, new MuayeneFormu { VeterinerId = DrAhmet, Tani = "Sağlıklı" });
+        Assert.Equal("Muayenede", Satir()!.DurumAdi); // Randevulu hasta, tanısı yazılsa da tamamlanana kadar listede kalır
+
+        _muayeneler.Tamamla(id);
+        Assert.Null(Satir());
+
+        var iptal = RandevuVer("Boncuk", 58);
+        _randevular.DurumDegistir(iptal.Id, RandevuDurumu.Iptal);
+        Assert.DoesNotContain(_muayeneler.BekleyenHastalar(gun.AddDays(1)), b => b.RandevuId == iptal.Id);
+    }
+
+    [Fact]
+    public void Acil_muayene_tanisi_yazilana_kadar_bekleyen_listesinde_durur()
+    {
+        var acil = _muayeneler.AcilMuayeneBaslat(HayvanId("Boncuk"), DrElif, null);
+        BekleyenHasta? Satir() => _muayeneler.BekleyenHastalar(acil.Tarih).SingleOrDefault(b => b.AcilMuayeneId == acil.Id);
+
+        Assert.Equal(("Acil", "Randevusuz geldi", true), (Satir()!.DurumAdi, Satir()!.Neden, Satir()!.Muayenede));
+        Assert.False(AcilMuayeneKurali.BitmisSayilir(acil.RandevuId, " ", faturaVar: false));
+
+        _muayeneler.FormuKaydet(acil.Id, new MuayeneFormu { VeterinerId = DrElif, Tani = "Sağlıklı" });
+
+        Assert.Null(Satir());
+        Assert.True(AcilMuayeneKurali.BitmisSayilir(acil.RandevuId, "Sağlıklı", faturaVar: false));
+        Assert.False(AcilMuayeneKurali.BitmisSayilir(randevuId: 1, "Sağlıklı", faturaVar: true)); // Randevuluda duruma bakılır
+    }
+
+    [Fact]
+    public void Bekleyen_hasta_yoksa_liste_bostur()
+        => Assert.Empty(_muayeneler.BekleyenHastalar(DateTime.Today.AddYears(3)));
+
+    [Fact]
     public void Hatali_vital_deger_anlasilir_hata_verir_ve_kaydedilmez()
     {
         var acik = _muayeneler.AcilMuayeneBaslat(HayvanId("Pamuk"), DrElif, "Kontrol");

@@ -130,6 +130,14 @@ public class SunumGunuVerisiTestleri(SunumVeritabani vt) : IClassFixture<SunumVe
     }
 
     [Fact]
+    public void Mia_ve_Duman_bugunun_bekleyen_listesindedir()
+    {
+        var adlar = new MuayeneServisi(_fabrika).BekleyenHastalar(Bugun).Select(b => b.HastaAdi).ToList();
+        Assert.Contains("Mia", adlar);
+        Assert.Contains("Duman", adlar);
+    }
+
+    [Fact]
     public void Ana_ekran_anlamlidir_ve_istatistiklerle_tutar()
     {
         var pano = new OzetServisi(_fabrika).PanoyuGetir(Bugun);

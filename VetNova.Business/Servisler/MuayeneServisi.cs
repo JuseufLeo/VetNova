@@ -86,7 +86,8 @@ public class MuayeneServisi : BaseServis<Muayene>
             return RandevudanAc(randevuId.Value);
 
         var acil = Calistir(db => db.Muayeneler
-            .Where(m => m.HayvanId == hayvanId && m.RandevuId == null && m.Tarih >= bugun && m.Tani == null && m.Fatura == null)
+            .Where(AcilMuayeneKurali.Acik)
+            .Where(m => m.HayvanId == hayvanId && m.Tarih >= bugun)
             .Select(m => (int?)m.Id)
             .FirstOrDefault());
         return acil ?? AcilMuayeneBaslat(hayvanId, veterinerId, null).Id;
@@ -173,6 +174,41 @@ public class MuayeneServisi : BaseServis<Muayene>
     private static string? Temiz(string? metin) => string.IsNullOrWhiteSpace(metin) ? null : metin.Trim();
 
     // ---------- Okuma ----------
+
+    /// <summary>
+    /// Muayene ekranındaki "Bekleyen hastalar" listesi, saate göre: o günün bitmemiş randevuları (Bekliyor / Geldi / Muayenede)
+    /// ve henüz bitmemiş acil muayeneler. Tamamlanan ve iptal edilenler listede yer almaz.
+    /// </summary>
+    public List<BekleyenHasta> BekleyenHastalar(DateTime gun)
+        => Calistir(db =>
+        {
+            DateTime baslangic = gun.Date, bitis = baslangic.AddDays(1);
+            var randevular = db.Randevular.AsNoTracking()
+                .Include(r => r.Hayvan).ThenInclude(h => h.Sahip)
+                .Include(r => r.Veteriner)
+                .Where(r => r.Tarih >= baslangic && r.Tarih < bitis
+                         && (r.Durum == RandevuDurumu.Bekliyor || r.Durum == RandevuDurumu.Geldi || r.Durum == RandevuDurumu.Muayenede))
+                .ToList()
+                .Select(r => new BekleyenHasta
+                {
+                    RandevuId = r.Id, Durum = r.Durum, Saat = r.Tarih,
+                    HastaAdi = r.Hayvan.Ad, HastaTuru = r.Hayvan.Tur, SahipAdi = r.Hayvan.Sahip.AdSoyad,
+                    Neden = r.Neden ?? string.Empty, HekimAdi = r.Veteriner.GosterimAdi(),
+                });
+            var aciller = db.Muayeneler.AsNoTracking()
+                .Include(m => m.Hayvan).ThenInclude(h => h.Sahip)
+                .Include(m => m.Veteriner)
+                .Where(AcilMuayeneKurali.Acik)
+                .Where(m => m.Tarih >= baslangic && m.Tarih < bitis)
+                .ToList()
+                .Select(m => new BekleyenHasta
+                {
+                    AcilMuayeneId = m.Id, Saat = m.Tarih,
+                    HastaAdi = m.Hayvan.Ad, HastaTuru = m.Hayvan.Tur, SahipAdi = m.Hayvan.Sahip.AdSoyad,
+                    Neden = m.Sikayet ?? "Randevusuz geldi", HekimAdi = m.Veteriner.GosterimAdi(),
+                });
+            return randevular.Concat(aciller).OrderBy(b => b.Saat).ToList();
+        });
 
     /// <summary>Muayene ekranı için tüm ayrıntılarıyla tek muayene.</summary>
     public Muayene DetayGetir(int muayeneId)
