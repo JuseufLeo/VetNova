@@ -15,6 +15,7 @@ namespace VetNova.UI;
 /// <summary>
 /// Muayene ekranı ("B" tasarımı, docs/tasarim/2-muayene.webp). Solda vital değerler, şikayet, hekim notu, tanı/tedavi,
 /// önceki ziyaret kartları ve işlem/ilaç tablosu; sağda koyu yapay zeka paneli (tıbbi kayıt / sahibe mesaj, uyarılar).
+/// Açık muayene yokken "Bekleyen hastalar" listesi görünür (MuayeneEkrani.Bekleyenler.cs).
 /// </summary>
 /// <remarks>
 /// - Yazılanlar birkaç saniye sonra kendiliğinden kaydedilir (MuayeneServisi.FormuKaydet). Hatalı değer (ör. 52 °C)
@@ -23,7 +24,7 @@ namespace VetNova.UI;
 /// - Yapay zeka taslağı hekim "Onayla ve kayda ekle" demeden kaydedilmez; hekim taslağı onaylamadan önce düzeltebilir.
 /// - Yapay zeka 20 saniyede cevap vermezse istek iptal edilir, panelde anlaşılır mesaj çıkar; ekran hiçbir an donmaz.
 /// </remarks>
-public class MuayeneEkrani : EkranTemeli
+public partial class MuayeneEkrani : EkranTemeli
 {
     private static readonly CultureInfo Turkce = new("tr-TR");
     private static readonly Color PanelIci = Color.FromArgb(40, 35, 82);
@@ -49,12 +50,14 @@ public class MuayeneEkrani : EkranTemeli
     private bool _dolduruluyor;
     private bool _degisti;
     private bool _ayrilmaSoruluyor;
+    private bool _gecisSuruyor; // Muayene açılıyor ya da listeye dönülüyor
     private List<GecersizVeriException> _gecersizler = new(); // Son otomatik kayıtta atlanan değerler
 
     // ----- Üst şerit -----
     private readonly TableLayoutPanel _kok = new() { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Tema.Zemin, Margin = new Padding(0) };
-    private readonly SimpleButton _geri = IkincilDugme("‹", 40);
-    private readonly LabelControl _baslik = Etiket("Muayene", 18f, FontStyle.Bold, Tema.KoyuMetin, tekSatir: true);
+    private readonly SimpleButton _geri = IkincilDugme("←  Bekleyen hastalar", 176);
+    private readonly LabelControl _yol = Etiket("Muayene  ›", 11f, FontStyle.Regular, Tema.GriMetin, tekSatir: true);
+    private readonly LabelControl _baslik = Etiket(string.Empty, 18f, FontStyle.Bold, Tema.KoyuMetin, tekSatir: true);
     private readonly LabelControl _durumRozeti = Etiket(string.Empty, 9f, FontStyle.Bold, Tema.Mor, tekSatir: true);
     private readonly LabelControl _hastaBilgisi = Etiket(string.Empty, 10.5f, FontStyle.Regular, Tema.KoyuMetin, tekSatir: true);
     private readonly LabelControl _alerji = Etiket(string.Empty, 9.5f, FontStyle.Bold, Tema.Mercan, tekSatir: true);
@@ -92,10 +95,6 @@ public class MuayeneEkrani : EkranTemeli
     private readonly XtraScrollableControl _uyarilar = new() { Dock = DockStyle.Fill, AutoScroll = true };
     private readonly SimpleButton _onayla = AnaDugme("✓  Onayla ve kayda ekle");
 
-    // ----- Açık muayene yokken -----
-    private readonly Panel _bosDurum = new() { Dock = DockStyle.Fill, BackColor = Tema.Zemin, Visible = false };
-    private readonly FlowLayoutPanel _bekleyenler = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Tema.Zemin };
-
     public MuayeneEkrani()
     {
         Padding = new Padding(20, 12, 20, 18);
@@ -103,7 +102,7 @@ public class MuayeneEkrani : EkranTemeli
             _ziyaretKartlari.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
         _kok.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 63));
         _kok.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 37));
-        _kok.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
+        _kok.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
         _kok.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var ust = UstSeritOlustur();
         _kok.Controls.Add(ust, 0, 0);
@@ -111,7 +110,8 @@ public class MuayeneEkrani : EkranTemeli
         _kok.Controls.Add(FormKartiOlustur(), 0, 1);
         _kok.Controls.Add(YapayZekaPaneliOlustur(), 1, 1);
         Controls.Add(_kok);
-        Controls.Add(BosDurumuOlustur());
+        _kok.Visible = false; // İlk açılışta bekleyen hastalar listesi görünür
+        Controls.Add(BekleyenlerOlustur());
 
         _kayitZamanlayici.Tick += async (_, _) =>
         {
@@ -168,7 +168,8 @@ public class MuayeneEkrani : EkranTemeli
     }
 
     /// <summary>Ana ekrandaki "Muayeneyi başlat", akış tablosu ve takvimdeki sağ tık menüsü buradan açar.</summary>
-    public Task RandevudanAcAsync(int randevuId) => AcAsync(() => _muayeneler.RandevudanAc(randevuId));
+    public Task RandevudanAcAsync(int randevuId)
+        => AcAsync(() => _muayeneler.RandevudanAc(randevuId), ayniMuayene: _muayene?.RandevuId == randevuId);
 
     /// <summary>Hasta kartındaki "Muayene başlat": bugünkü randevusu varsa o, yoksa randevusuz (acil) muayene.</summary>
     public Task HastaIcinAcAsync(int hayvanId)
@@ -177,22 +178,21 @@ public class MuayeneEkrani : EkranTemeli
             var hekim = new VeterinerServisi().VarsayilanHekim()
                 ?? throw new GecersizVeriException("Muayene başlatmak için önce Klinik tanımları ekranından bir veteriner ekleyin.");
             return _muayeneler.HastaIcinAc(hayvanId, hekim.Id);
-        });
+        }, ayniMuayene: _muayene?.HayvanId == hayvanId);
 
-    private async Task AcAsync(Func<int> acici)
+    /// <param name="ayniMuayene">Zaten açık olan muayene yeniden açılıyor; yapay zeka taslağı yerinde kalır.</param>
+    private async Task AcAsync(Func<int> acici, bool ayniMuayene = false)
     {
-        if (!await AyrilabilirMiAsync(yazilarKaybolur: true))
-            return;
+        if (_gecisSuruyor)
+            return; // Aynı satıra hızlı iki kez basılınca ikinci basış ikinci bir muayene açmasın
+        _gecisSuruyor = true;
         try
         {
-            var id = await Task.Run(acici);
+            if (ayniMuayene ? !await AyrilabilirMiAsync(yazilarKaybolur: true) : !await MuayeneBirakilabilirMiAsync())
+                return;
+            var id = await Task.Run(acici); // Veritabanı işi arka planda: ekran donmaz
             if (id != _muayeneId)
-            {
-                _yzIptal?.Cancel();
-                _taslak = null;
-                _taslakOnaylandi = false;
-                _tibbiMetin = _sahipMetin = string.Empty;
-            }
+                TaslagiBirak();
             _muayeneId = id;
             await YukleAsync();
         }
@@ -200,6 +200,84 @@ public class MuayeneEkrani : EkranTemeli
         {
             Program.HataGoster(hata);
         }
+        finally
+        {
+            _gecisSuruyor = false;
+        }
+    }
+
+    // ================= Bekleyen hastalara dönüş =================
+
+    /// <summary>Muayene açıkken sol menüdeki Muayene simgesine tekrar basıldı: geri düğmesiyle aynı iş.</summary>
+    public override Task MenudenTekrarSecildiAsync() => ListeyeDonAsync();
+
+    /// <summary>
+    /// Açık muayeneden bekleyen hastalar listesine döner. Yazılanlar önce kaydedilir; kaybolacak bir şey varsa sorulur ve
+    /// kullanıcı "Hayır" derse muayene açık kalır.
+    /// </summary>
+    private async Task ListeyeDonAsync()
+    {
+        if (_gecisSuruyor)
+            return;
+        _gecisSuruyor = true;
+        try
+        {
+            if (_muayene is not null)
+            {
+                if (!await MuayeneBirakilabilirMiAsync())
+                    return;
+                if (AcilMuayeneKurali.BitmisSayilir(_muayene.RandevuId, _tani.Text, _muayene.Fatura is not null)
+                    && !Onayla(FindForm(), $"{_muayene.Hayvan.Ad} için bu randevusuz muayenenin tanısı yazılmış ya da faturası kesilmiş; " +
+                        "listeye dönünce bitmiş sayılır ve bekleyen hastalar arasında görünmez.\n\nYine de dönülsün mü?"))
+                    return;
+            }
+            MuayeneyiKapat();
+            await BekleyenleriGosterAsync();
+            _bekleyenTablosu.Focus();
+        }
+        catch (Exception hata)
+        {
+            Program.HataGoster(hata);
+        }
+        finally
+        {
+            _gecisSuruyor = false;
+        }
+    }
+
+    /// <summary>Yazılanları kaydeder; geçersiz değer ya da onaylanmamış yapay zeka taslağı varsa sorar.</summary>
+    private async Task<bool> MuayeneBirakilabilirMiAsync()
+    {
+        bool kaydedilmemisVardi = KaydedilmemisVar;
+        if (!await AyrilabilirMiAsync(yazilarKaybolur: true))
+            return false;
+        if (_muayene is null || _taslak is null || _taslakOnaylandi
+            || Onayla(FindForm(), $"{_muayene.Hayvan.Ad} için hazırlanan yapay zeka taslağı onaylanmadı; çıkarsanız silinir.\n\nYine de çıkılsın mı?"))
+            return true;
+        if (kaydedilmemisVardi && _gecersizler.Count > 0)
+            _degisti = true; // Muayenede kalındı: ekrandaki geçersiz değer hâlâ kaydedilmemiş durumda
+        return false;
+    }
+
+    private void MuayeneyiKapat()
+    {
+        _kayitZamanlayici.Stop();
+        TaslagiBirak();
+        _muayeneId = null;
+        _muayene = null;
+        _degisti = false;
+        _gecersizler.Clear();
+    }
+
+    /// <summary>Süren yapay zeka isteğini iptal eder ve taslağı siler (başka muayeneye geçilirken).</summary>
+    private void TaslagiBirak()
+    {
+        _yzIptal?.Cancel();
+        _yzIptal = null;
+        _duzenle.Enabled = true;
+        _taslak = null;
+        _taslakOnaylandi = false;
+        _tibbiMetin = _sahipMetin = string.Empty;
     }
 
     // ================= Veri =================
@@ -215,12 +293,14 @@ public class MuayeneEkrani : EkranTemeli
                 var m = _muayeneler.DetayGetir(id);
                 return (m, _muayeneler.OncekiZiyaretler(m.HayvanId, id), new HizmetServisi().Listele(), new VeterinerServisi().Listele());
             });
+            if (_muayeneId != id)
+                return; // Bu arada listeye dönüldü ya da başka muayene açıldı
             _muayene = muayene;
             _gecmis = gecmis;
             FormuDoldur(hizmetler, hekimler);
             _kok.Visible = true;
-            _bosDurum.Visible = false;
-            if (FindForm() is { } pencere)
+            _bekleyenler.Visible = false;
+            if (Visible && FindForm() is { } pencere)
                 pencere.Text = $"VetNova — {Baslik}";
         }
         catch (Exception hata)
@@ -239,9 +319,10 @@ public class MuayeneEkrani : EkranTemeli
             // Üst şerit
             var bilgi = new[] { h.Irk ?? h.Tur.GorunenAd(), h.DogumTarihi is null ? null : h.YasMetni(), h.Sahip?.AdSoyad }
                 .Where(p => !string.IsNullOrWhiteSpace(p));
-            _hastaBilgisi.Text = $"{h.Ad}   ·   {string.Join(" · ", bilgi)}";
+            _baslik.Text = h.Ad.Length > 20 ? h.Ad[..19] + "…" : h.Ad;
+            _hastaBilgisi.Text = string.Join(" · ", bilgi);
             _alerji.Text = string.IsNullOrWhiteSpace(h.Alerjiler) ? string.Empty : $"   ⚠ Alerji: {h.Alerjiler}";
-            _durumRozeti.Text = m.Randevu is null ? "  Acil (randevusuz)" : $"  Randevu: {m.Randevu.Durum.GorunenAd()}";
+            _durumRozeti.Text = m.Randevu is null ? "Acil (randevusuz)" : $"Randevu: {m.Randevu.Durum.GorunenAd()}";
             _kayitDurumu.Text = string.Empty;
 
             // Vital değerler
@@ -556,6 +637,8 @@ public class MuayeneEkrani : EkranTemeli
         if (_muayeneId is not { } id || _muayene is null)
             return;
         var guncel = await Task.Run(() => _muayeneler.DetayGetir(id));
+        if (_muayeneId != id || _muayene is null)
+            return; // Bu arada listeye dönüldü
         _muayene.Kalemler = guncel.Kalemler;
         _muayene.Fatura = guncel.Fatura;
         KalemleriGoster();
@@ -612,23 +695,27 @@ public class MuayeneEkrani : EkranTemeli
         if (_taslak is not null && !_taslakOnaylandi
             && !Onayla(FindForm(), "Yapay zeka taslağı onaylanmadı; onaylanmayan taslak kayda eklenmez.\n\nMuayene yine de tamamlansın mı?"))
             return;
+        if (_gecisSuruyor || _muayene is null)
+            return;
+        var ad = _muayene.Hayvan.Ad;
+        bool randevulu = _muayene.RandevuId is not null;
+        _gecisSuruyor = true; // Tamamlanırken geri düğmesi araya girmesin
         try
         {
             await Task.Run(() => _muayeneler.Tamamla(id));
-            var ad = _muayene.Hayvan.Ad;
-            bool randevulu = _muayene.RandevuId is not null;
-            _yzIptal?.Cancel();
-            _muayeneId = null;
-            _muayene = null;
-            _taslak = null;
+            MuayeneyiKapat();
             MessageBox.Show($"{ad} için muayene tamamlandı." + (randevulu ? " Randevu durumu \"Tamamlandı\" oldu." : string.Empty),
                 "VetNova - Muayene", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            if (FindForm() is AnaPencere pencere)
-                await pencere.GosterAsync(EkranTuru.AnaEkran);
+            await BekleyenleriGosterAsync(); // Sıradaki hasta hemen seçilebilsin
+            _bekleyenTablosu.Focus();
         }
         catch (Exception hata)
         {
             Program.HataGoster(hata);
+        }
+        finally
+        {
+            _gecisSuruyor = false;
         }
     }
 
@@ -807,50 +894,12 @@ public class MuayeneEkrani : EkranTemeli
         }
     }
 
-    // ================= Açık muayene yokken =================
-
-    private async Task BekleyenleriGosterAsync()
-    {
-        _kok.Visible = false;
-        _bosDurum.Visible = true;
-        try
-        {
-            var bugun = await Task.Run(() => new RandevuServisi().GunlukAkis(DateTime.Today));
-            _bekleyenler.SuspendLayout();
-            foreach (Control eski in _bekleyenler.Controls)
-                eski.Dispose();
-            _bekleyenler.Controls.Clear();
-            var acik = bugun.Where(r => r.Durum is RandevuDurumu.Muayenede or RandevuDurumu.Geldi or RandevuDurumu.Bekliyor).ToList();
-            if (acik.Count == 0)
-            {
-                var yok = Etiket("Bugün bekleyen hasta yok. Randevusuz gelen hasta için hasta kartından \"Muayene başlat\"ı kullanın.", 10f, FontStyle.Regular, Tema.GriMetin);
-                yok.Width = 700;
-                _bekleyenler.Controls.Add(yok);
-            }
-            foreach (var r in acik)
-            {
-                var dugme = IkincilDugme($"{r.Tarih:HH:mm}    {r.Hayvan.Ad}  ·  {r.Neden}    [{r.Durum.GorunenAd()}]", 560);
-                dugme.Height = 42;
-                dugme.Margin = new Padding(0, 0, 0, 8);
-                dugme.Appearance.TextOptions.HAlignment = HorzAlignment.Near;
-                int id = r.Id;
-                dugme.Click += async (_, _) => await RandevudanAcAsync(id);
-                _bekleyenler.Controls.Add(dugme);
-            }
-            _bekleyenler.ResumeLayout();
-        }
-        catch (Exception hata)
-        {
-            Program.HataGoster(hata);
-        }
-    }
-
     // ================= Arayüz kurulumu =================
 
     private Control UstSeritOlustur()
     {
         var satir = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 6, RowCount = 1, BackColor = Tema.Zemin, Margin = new Padding(0, 0, 0, 8) };
-        satir.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 52));
+        satir.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         satir.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         satir.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         satir.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -858,17 +907,22 @@ public class MuayeneEkrani : EkranTemeli
         satir.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         _geri.Height = 38;
-        _geri.Margin = new Padding(0, 4, 12, 0);
-        _geri.ToolTip = "Ana ekrana dön (yazılanlar kaydedilir)";
-        _geri.Click += async (_, _) =>
-        {
-            if (FindForm() is AnaPencere pencere)
-                await pencere.GosterAsync(EkranTuru.AnaEkran);
-        };
-        _baslik.Margin = new Padding(0, 8, 6, 0);
-        _durumRozeti.Margin = new Padding(0, 16, 14, 0);
+        _geri.Margin = new Padding(0, 6, 16, 0);
+        _geri.ToolTip = "Bekleyen hastalar listesine dön (yazılanlar kaydedilir)";
+        _geri.Click += async (_, _) => await ListeyeDonAsync();
 
-        var hasta = new YuvarlakPanel(Color.White, 10) { Dock = DockStyle.Fill, Padding = new Padding(12, 9, 8, 6), Margin = new Padding(0, 2, 12, 2) };
+        // Yol bilgisi: "Muayene › Mia", altında randevu durumu
+        var adSatiri = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Tema.Zemin, Margin = new Padding(0) };
+        _yol.Margin = new Padding(0, 9, 8, 0);
+        _baslik.Margin = new Padding(0);
+        adSatiri.Controls.Add(_yol);
+        adSatiri.Controls.Add(_baslik);
+        var yol = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Tema.Zemin, Margin = new Padding(0, 0, 16, 0) };
+        _durumRozeti.Margin = new Padding(0);
+        yol.Controls.Add(adSatiri);
+        yol.Controls.Add(_durumRozeti);
+
+        var hasta = new YuvarlakPanel(Color.White, 10) { Dock = DockStyle.Fill, Padding = new Padding(14, 14, 8, 6), Margin = new Padding(0, 2, 12, 2) };
         _hastaBilgisi.Dock = DockStyle.Left;
         _hastaBilgisi.BackColor = Color.White;
         _alerji.Dock = DockStyle.Left;
@@ -877,11 +931,10 @@ public class MuayeneEkrani : EkranTemeli
         hasta.Controls.Add(_hastaBilgisi);
         _gecmisBaglantisi.Cursor = Cursors.Hand;
 
-        _kayitDurumu.Margin = new Padding(0, 16, 0, 0);
+        _kayitDurumu.Margin = new Padding(0, 18, 0, 0);
 
         satir.Controls.Add(_geri, 0, 0);
-        satir.Controls.Add(_baslik, 1, 0);
-        satir.Controls.Add(_durumRozeti, 2, 0);
+        satir.Controls.Add(yol, 1, 0);
         satir.Controls.Add(hasta, 3, 0);
         satir.Controls.Add(_kayitDurumu, 5, 0);
         return satir;
@@ -1212,25 +1265,12 @@ public class MuayeneEkrani : EkranTemeli
         return kutu;
     }
 
-    private Control BosDurumuOlustur()
-    {
-        var baslik = Etiket("Muayene", 18f, FontStyle.Bold, Tema.KoyuMetin, tekSatir: true);
-        baslik.Dock = DockStyle.Top;
-        var aciklama = Etiket("Açık muayene yok. Bugünün hastalarından birini seçin ya da ana ekrandaki \"Muayeneyi başlat\"ı kullanın.",
-            10.5f, FontStyle.Regular, Tema.GriMetin);
-        aciklama.Dock = DockStyle.Top;
-        aciklama.Padding = new Padding(0, 6, 0, 16);
-        _bosDurum.Controls.Add(_bekleyenler);
-        _bosDurum.Controls.Add(aciklama);
-        _bosDurum.Controls.Add(baslik);
-        return _bosDurum;
-    }
-
     /// <summary>Projeksiyon boyutlarında (1280x720, 1366x768) sağ panel biraz daralır; sol form kendi içinde kaydırılır.</summary>
     private void Olcekle()
     {
         if (Width <= 0)
             return;
+        BekleyenleriOlcekle();
         bool dar = Width < 1150;
         _kok.ColumnStyles[0].Width = dar ? 60 : 63;
         _kok.ColumnStyles[1].Width = dar ? 40 : 37;

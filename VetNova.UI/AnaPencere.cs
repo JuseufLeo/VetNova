@@ -26,6 +26,7 @@ public class AnaPencere : XtraForm
     private readonly CancellationTokenSource _kapanis = new();
     private bool _kapanisSuruyor;
     private bool _kaydedipKapat;
+    private long _sonMenuGecisi; // Menüden son ekran değişikliğinin zamanı (ms)
     private readonly PictureBox _avatar = new()
     {
         SizeMode = PictureBoxSizeMode.CenterImage,
@@ -342,8 +343,17 @@ public class AnaPencere : XtraForm
 
         menu.ElementClick += async (_, e) =>
         {
-            if (_menuEkranlari.TryGetValue(e.Element, out var tur) && tur != _ekranlar.Gecerli)
-                await GosterAsync(tur);
+            if (!_menuEkranlari.TryGetValue(e.Element, out var tur))
+                return;
+            if (tur != _ekranlar.Gecerli)
+            {
+                var gecis = GosterAsync(tur);
+                _sonMenuGecisi = Environment.TickCount64;
+                await gecis;
+            }
+            else if (Environment.TickCount64 - _sonMenuGecisi > SystemInformation.DoubleClickTime // Çift tıklamanın ikinci basışı sayılmaz
+                     && _ekranlar.Getir(tur) is { } ekran)
+                await ekran.MenudenTekrarSecildiAsync();
         };
         return menu;
     }

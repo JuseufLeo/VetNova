@@ -26,6 +26,12 @@ public abstract class EkranTemeli : XtraUserControl
     public virtual Task YenileAsync() => Task.CompletedTask;
 
     /// <summary>
+    /// Ekran zaten açıkken sol menüde kendi simgesine tekrar basıldığında çağrılır. Alt görünümü olan ekran (ör. açık
+    /// muayene) bununla ilk haline döner. Varsayılan: bir şey yapmaz.
+    /// </summary>
+    public virtual Task MenudenTekrarSecildiAsync() => Task.CompletedTask;
+
+    /// <summary>
     /// Uygulama kapanırsa kaybolacak bir şey varsa kullanıcıya gösterilecek uyarı; yoksa null (sormadan kapanır).
     /// Varsayılan: null. Kaydedilmemiş yazı tutan ekranlar bunu ezer.
     /// </summary>
