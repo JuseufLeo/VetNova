@@ -10,6 +10,12 @@
 
 ![Ana ekran](docs/ekranlar/1-ana-ekran.png)
 
+## Proje Raporu
+
+Projenin tanıtımı, UML ve ER diyagramları, ekranları ve kurulum adımları raporda ayrıntılı olarak anlatılır.
+
+[Proje raporunu indir (Word)](docs/VetNova-Proje-Raporu.docx)
+
 ## Öne çıkan özellikler
 
 - **Ana ekran:** sıradaki hasta, bugünün akışı, yaklaşan aşılar, bekleyen ödemeler ve günün özeti.
